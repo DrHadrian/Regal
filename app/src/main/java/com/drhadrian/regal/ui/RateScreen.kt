@@ -36,20 +36,18 @@ fun RateScreen(model: RegalModel) {
         return
     }
     val list = rememberLazyListState()
-    LaunchedEffect(album.id, model.ratingTrack) { list.animateScrollToItem(if (model.ratingTrack < 2) 0 else model.ratingTrack) }
+    LaunchedEffect(album.id, model.ratingTrack) { if (album.tracks.isNotEmpty()) list.animateScrollToItem((model.ratingTrack - 1).coerceAtLeast(0)) }
     Column(Modifier.fillMaxSize()) {
         Count(queue.size, pluralStringResource(R.plurals.albums_to_rate, queue.size))
         AlbumShelf(queue, album.id, { model.rate(it.id) }, { model.open(Page.OfAlbum(it.id)) }, Modifier.padding(top = 8.dp))
+        Column(Modifier.padding(start = Side, end = Side, top = 12.dp, bottom = 4.dp)) {
+            Text(album.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (album.tracks.isEmpty()) album.artist else stringResource(R.string.song_of, album.artist, model.ratingTrack + 1, album.tracks.size),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list) {
-            item(key = "head") {
-                Column(Modifier.padding(start = Side, end = Side, top = 12.dp, bottom = 4.dp)) {
-                    Text(album.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        if (album.tracks.isEmpty()) album.artist else stringResource(R.string.song_of, album.artist, model.ratingTrack + 1, album.tracks.size),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
             // An album entered without its songs is rated as a whole.
             if (album.tracks.isEmpty()) item { RateVinyls(album.vinyls, Modifier.padding(horizontal = Side - 4.dp, vertical = 8.dp), MaterialTheme.colorScheme.background) { model.rateAlbum(album.id, it) } }
             itemsIndexed(album.tracks) { i, _ -> TrackRow(model, album, i, i == model.ratingTrack, i < album.tracks.lastIndex && i + 1 != model.ratingTrack) { model.rateTrack(i) } }

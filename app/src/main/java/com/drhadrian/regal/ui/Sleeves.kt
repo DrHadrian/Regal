@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +54,7 @@ import com.drhadrian.regal.R
 import com.drhadrian.regal.Tune
 import com.drhadrian.regal.spine
 import com.drhadrian.regal.spineWidth
+import com.drhadrian.regal.stripe
 import java.io.File
 
 /** How tall a sleeve stands. */
@@ -164,7 +166,7 @@ fun MixSleeve(name: String, tunes: List<Tune>, size: Dp, modifier: Modifier = Mo
             Text(name, color = MixInk, style = Printed.sleeve, fontSize = (size / 7).print(), lineHeight = (size / 6).print(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(2.dp)) {
-            tunes.forEach { Box(Modifier.fillMaxWidth().weight(length(it).toFloat()).background(Color(it.album.color))) }
+            tunes.forEach { Box(Modifier.fillMaxWidth().weight(length(it).toFloat()).background(Color(stripe(it.album.color, MixPaper.toArgb())))) }
         }
     }
 }
@@ -184,7 +186,7 @@ private fun MixSpine(name: String, tunes: List<Tune>, modifier: Modifier, onClic
             Text(name, Modifier.sideways(), color = MixInk, style = Printed.sleeve, fontSize = 16.dp.print(), lineHeight = 16.dp.print(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), Arrangement.spacedBy(2.dp)) {
-            stripes.forEach { Box(Modifier.fillMaxWidth().height(4.dp).background(Color(it.album.color))) }
+            stripes.forEach { Box(Modifier.fillMaxWidth().height(4.dp).background(Color(stripe(it.album.color, MixPaper.toArgb())))) }
         }
         Edge()
     }

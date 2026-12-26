@@ -27,6 +27,7 @@ class LookTest {
     fun `every spine can be read`() {
         for (r in 0..255 step 15) for (g in 0..255 step 15) for (b in 0..255 step 15) {
             val spine = spine((r shl 16) or (g shl 8) or b)
+            assertTrue("$r $g $b on a mix", contrast(stripe((r shl 16) or (g shl 8) or b, 0xEFE8D8), 0xEFE8D8) >= 1.3)
             assertTrue("$r $g $b", contrast(spine.ink, spine.ground) >= 4.5)
         }
     }

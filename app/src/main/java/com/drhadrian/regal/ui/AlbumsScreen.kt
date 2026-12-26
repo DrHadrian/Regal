@@ -48,8 +48,11 @@ import com.drhadrian.regal.Shelf
 @Composable
 fun AlbumsScreen(model: RegalModel) {
     val all = model.library.albums
+    val genres = model.library.genres
+    val genre = model.genre?.takeIf { it in genres }
+    val shown = if (genre == null) all else all.filter { it.genre == genre }
     Column(Modifier.fillMaxSize()) {
-        Count(all.size, pluralStringResource(R.plurals.albums, all.size)) {
+        Count(shown.size, pluralStringResource(R.plurals.albums, shown.size)) {
             if (all.isNotEmpty()) {
                 if (model.grid) Act(R.drawable.ic_shelf, stringResource(R.string.show_shelf)) { model.grid = false }
                 else Act(R.drawable.ic_grid, stringResource(R.string.show_grid)) { model.grid = true }
@@ -60,15 +63,12 @@ fun AlbumsScreen(model: RegalModel) {
             FirstShelf(model)
             return@Column
         }
-        val genres = model.library.genres
-        val genre = model.genre?.takeIf { it in genres }
         if (genres.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Side), Arrangement.spacedBy(8.dp)) {
                 FilterChip(genre == null, { model.genre = null }, { Text(stringResource(R.string.all)) })
                 genres.forEach { FilterChip(it == genre, { model.genre = it }, { Text(it) }) }
             }
         }
-        val shown = if (genre == null) all else all.filter { it.genre == genre }
         if (model.grid) Grid(model, shown) else Shelves(model, shown)
     }
 }

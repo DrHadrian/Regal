@@ -33,6 +33,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -115,6 +116,7 @@ fun EditMixScreen(model: RegalModel, mix: Mix?) {
     val library = model.library
     val tunes = chosen.mapNotNull(library::tune)
     val fallback = stringResource(R.string.mix_fallback)
+    val keyboard = LocalFocusManager.current
 
     // The favourites, and whatever is already in the mix.
     val offered = if (!everything) library.tunes.filter { it.track.vinyls == MOST || it.song in start }
@@ -138,7 +140,7 @@ fun EditMixScreen(model: RegalModel, mix: Mix?) {
             }
             itemsIndexed(offered, key = { _, it -> "${it.song.album}/${it.song.track}" }) { i, tune ->
                 val place = chosen.indexOf(tune.song)
-                TuneRow(tune, i < offered.lastIndex, { if (place >= 0) chosen.remove(tune.song) else chosen.add(tune.song) }, Modifier.semantics { selected = place >= 0 }) { Place(place) }
+                TuneRow(tune, i < offered.lastIndex, { keyboard.clearFocus(); if (place >= 0) chosen.remove(tune.song) else chosen.add(tune.song) }, Modifier.semantics { selected = place >= 0 }) { Place(place) }
             }
         }
         Buttons {

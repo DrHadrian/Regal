@@ -1,5 +1,6 @@
 package com.drhadrian.regal
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -208,6 +209,33 @@ class ScreenTest {
         // Without a cover the sleeve carries the name.
         screen.waitUntil(5_000) { screen.onAllNodesWithContentDescription("Paper Boats by Lena Moor", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("no-cover-light")
+    }
+
+    /** The app itself, from edge to edge and with its real storage. */
+    @Test
+    fun theAppStarts() {
+        val start = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(start)
+        Thread.sleep(2_000)
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(folder, "real-start.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(!activity.isFinishing)
+        instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    /** What is written to the phone is there again after a restart. */
+    @Test
+    fun thePhoneKeepsTheAlbums() {
+        val library = library()
+        PhoneStore(instrumentation.targetContext).save(library)
+        val deadline = System.currentTimeMillis() + 5_000
+        var read = Library()
+        while (read != library && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100)
+            read = PhoneStore(instrumentation.targetContext).load()
+        }
+        File(instrumentation.targetContext.filesDir, "library.json").delete()
+        assertEquals(library, read)
     }
 
     @Test

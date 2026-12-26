@@ -26,6 +26,13 @@ private fun toward(color: Int, end: Int): Int {
     return (0xFF shl 24) or part(16) or part(8) or part(0)
 }
 
+/** The colour of a song on a mix, always a little apart from the paper of the sleeve. */
+fun stripe(color: Int, paper: Int): Int {
+    var stripe = color or (0xFF shl 24)
+    while (contrast(stripe, paper) < 1.3) stripe = toward(stripe, 0)
+    return stripe
+}
+
 fun contrast(a: Int, b: Int): Double {
     val (light, dark) = listOf(luminance(a), luminance(b)).sortedDescending()
     return (light + 0.05) / (dark + 0.05)
