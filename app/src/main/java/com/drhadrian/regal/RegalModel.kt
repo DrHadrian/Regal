@@ -142,7 +142,10 @@ class RegalModel(private val store: Store, val catalogue: Catalogue, private val
         rate(following)
     }
 
-    private fun nextAlbum() = rate(following(rating ?: return))
+    private fun nextAlbum() {
+        val id = rating ?: return
+        rate(following(id))
+    }
 
     private fun following(id: String): String? {
         val open = queue
