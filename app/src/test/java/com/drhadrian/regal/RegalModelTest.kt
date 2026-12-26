@@ -148,6 +148,15 @@ class RegalModelTest {
     }
 
     @Test
+    fun `an album from another database is recognised`() {
+        val model = model(album("mb"), album("deezer:5"))
+        assertEquals("mb", model.owned(Found("deezer:1", "album MB (Remastered)", "Artist mb"))?.id)
+        assertNull(model.owned(Found("deezer:1", "Other", "Artist mb")))
+        assertNull("two albums with one name", model.owned(Found("deezer:9", "Album deezer:5", "Artist deezer:5")))
+        assertEquals("deezer:5", model.owned(Found("deezer:5", "x", "y"))?.id)
+    }
+
+    @Test
     fun `an album by hand gets its songs from the lines`() {
         val model = model()
         val id = model.addByHand(" Title ", "Artist", 1999, "", "One\n\n  Two \n")

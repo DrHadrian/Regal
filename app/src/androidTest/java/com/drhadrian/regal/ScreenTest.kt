@@ -58,7 +58,10 @@ class ScreenTest {
     fun start() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
-                "/ws/2/release-group" -> MockResponse(body = """{"release-groups":[{"id":"new","title":"Paper Boats","first-release-date":"2003","artist-credit":[{"name":"Lena Moor"}]},{"id":"other","title":"Paper Boats and other very long titles nobody can read at once","artist-credit":[{"name":"Somebody Else"}]}]}""")
+                "/deezer/search/album" -> MockResponse(body = """{"data":[{"id":1,"title":"Paper Boats","nb_tracks":2,"record_type":"album","artist":{"name":"Lena Moor"}},{"id":2,"title":"Paper Boats and other very long titles nobody can read at once","nb_tracks":5,"record_type":"ep","artist":{"name":"Somebody Else"}}]}""")
+                "/deezer/album/1" -> MockResponse(body = """{"release_date":"2003-05-01"}""")
+                "/deezer/album/1/tracks" -> MockResponse(body = """{"data":[{"title":"Harbour","duration":200,"track_position":1,"disk_number":1},{"title":"Slow Water","duration":240,"track_position":2,"disk_number":1}]}""")
+                "/ws/2/release-group" -> MockResponse(body = """{"release-groups":[{"id":"new","title":"Paper Boats","first-release-date":"2003","artist-credit":[{"name":"Lena Moor"}]},{"id":"rare","primary-type":"EP","first-release-date":"1987","title":"Paper Boats, the demo tape","artist-credit":[{"name":"Somebody Else"}]}]}""")
                 "/ws/2/release" -> MockResponse(body = """{"releases":[{"id":"r","date":"2003","media":[{"track-count":2}]}]}""")
                 "/ws/2/release/r" -> MockResponse(body = """{"id":"r","media":[{"tracks":[{"title":"Harbour","number":"1","position":1,"length":200000},{"title":"Slow Water","number":"2","position":2,"length":240000}]}]}""")
                 else -> MockResponse(404)
@@ -105,7 +108,7 @@ class ScreenTest {
 
     private fun open(dark: Boolean = true, library: Library = library()): RegalModel {
         val base = server.url("/").toString().trimEnd('/')
-        val model = RegalModel(MemoryStore(library, covers), Catalogue(base, base, pause = 1))
+        val model = RegalModel(MemoryStore(library, covers), Catalogue("$base/deezer", "$base/apple", base, base, pause = 1))
         screen.setContent { RegalTheme(dark) { Root(model) } }
         return model
     }
@@ -201,10 +204,12 @@ class ScreenTest {
         screen.onNodeWithText("Add your first album").performScrollTo().performClick()
         screen.onAllNodes(hasSetTextAction()).onFirst().performTextInput("paper boats")
         appears("Lena Moor")
+        tap("Search more")
+        appears("the demo tape")
         shot("add-light")
         tap("Paper Boats")
         appears("is on your shelf")
-        assertEquals(listOf("Harbour", "Slow Water"), model.library.album("new")!!.tracks.map { it.title })
+        assertEquals(listOf("Harbour", "Slow Water"), model.library.album("deezer:1")!!.tracks.map { it.title })
         screen.onNodeWithContentDescription("Back").performClick()
         // Without a cover the sleeve carries the name.
         screen.waitUntil(5_000) { screen.onAllNodesWithContentDescription("Paper Boats by Lena Moor", substring = true).fetchSemanticsNodes().isNotEmpty() }

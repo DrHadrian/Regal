@@ -81,6 +81,10 @@
     <string name="search_hint">Suche nach einem Album oder Künstler.</string>
     <string name="search_none">Kein Album gefunden</string>
     <string name="search_none_body">Prüfe die Schreibweise oder gib es von Hand ein.</string>
+    <string name="search_more">Weitersuchen</string>
+    <string name="search_more_body">Das durchsucht auch seltene Platten und dauert etwas länger.</string>
+    <string name="kind_ep">EP</string>
+    <string name="kind_single">Single</string>
     <string name="clear">Leeren</string>
     <string name="added">Hinzugefügt</string>
     <string name="adding">Wird hinzugefügt</string>
@@ -113,7 +117,7 @@
     <string name="load_ask_body">Die Alben und Mixe auf diesem Handy werden durch die aus der Datei ersetzt. Das lässt sich nicht rückgängig machen.</string>
     <string name="load_choose">Datei wählen</string>
     <string name="about">Über die App</string>
-    <string name="credits">Die Angaben zu Alben kommen von MusicBrainz, die Cover aus dem Cover Art Archive.</string>
+    <string name="credits">Die Angaben und Cover der Alben kommen von Deezer, Apple und MusicBrainz mit dem Cover Art Archive.</string>
     <string name="version">Version %1$s</string>
     <string name="notice_added">%1$s steht im Regal</string>
     <string name="notice_album_deleted">%1$s gelöscht</string>

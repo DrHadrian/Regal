@@ -166,20 +166,42 @@ class RegalModel(private val store: Store, val catalogue: Catalogue, private val
     val adding = mutableStateListOf<String>()
     private var searchJob: Job? = null
 
-    fun searchFor(text: String, wait: Long = 600) {
+    /** Whether the slow, thorough search was asked as well. */
+    var thorough by mutableStateOf(false)
+        private set
+
+    fun searchFor(text: String, wait: Long = 350) {
         search = text
-        searchJob?.cancel()
-        problem = null
+        thorough = false
         if (text.isBlank()) {
+            searchJob?.cancel()
+            problem = null
             results = null
             searching = false
-            return
+        } else {
+            look(wait) { catalogue.search(text) }
         }
+    }
+
+    /** Asks the thorough database too and adds what the quick ones don't have. */
+    fun searchMore() {
+        val known = results.orEmpty()
+        val text = search
+        if (text.isBlank()) return
+        thorough = true
+        look(0) { known + catalogue.more(text, known) }
+    }
+
+    fun searchAgain() = if (thorough) searchMore() else searchFor(search, 0)
+
+    private fun look(wait: Long, find: suspend () -> List<Found>) {
+        searchJob?.cancel()
+        problem = null
         searching = true
         searchJob = viewModelScope.launch {
             delay(wait)
             try {
-                results = catalogue.search(text)
+                results = find()
             } catch (e: CatalogueException) {
                 problem = e.problem
             }
@@ -187,17 +209,21 @@ class RegalModel(private val store: Store, val catalogue: Catalogue, private val
         }
     }
 
-    fun has(found: Found): Boolean = library.album(found.id) != null
+    /** The album on the shelf, also when it came from another database. Within one database, equal names are different albums. */
+    fun owned(found: Found): Album? = library.album(found.id) ?: library.albums.find { source(it.id) != source(found.id) && nameOf(it.title, it.artist) == nameOf(found.title, found.artist) }
+
+    private fun source(id: String) = id.substringBefore(':', "")
 
     fun add(found: Found) {
-        if (has(found) || found.id in adding) return
+        if (owned(found) != null || found.id in adding) return
         adding += found.id
         viewModelScope.launch {
             try {
-                val tracks = catalogue.tracks(found.id)
-                val kept = catalogue.cover(found.id)?.let { bytes -> withContext(io) { store.keep(coverName(), bytes) } }
-                put(Album(found.id, found.title, found.artist, found.year, found.genre, tracks, cover = kept?.file, color = kept?.color ?: spineFor(found.title + found.artist), added = now()))
-                say(Notice.Kind.Added, found.title)
+                val details = catalogue.details(found)
+                val kept = details.cover?.let { catalogue.cover(it) }?.let { bytes -> withContext(io) { store.keep(coverName(), bytes) } }
+                val title = withoutRemaster(found.title)
+                put(Album(found.id, title, found.artist, details.year, details.genre, details.tracks, cover = kept?.file, color = kept?.color ?: spineFor(title + found.artist), added = now()))
+                say(Notice.Kind.Added, title)
             } catch (e: CatalogueException) {
                 say(
                     when (e.problem) {

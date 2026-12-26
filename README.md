@@ -7,7 +7,7 @@ An Android app for the albums and songs you love: a shelf that shows what you li
 - **Rate:** albums that still have songs without a rating.
 - **Settings:** save everything to a file, or load it.
 
-Album details come from [MusicBrainz](https://musicbrainz.org), covers from the [Cover Art Archive](https://coverartarchive.org). Neither needs an account.
+Albums and covers come from Deezer. When it has nothing or doesn't answer, the app asks Apple's iTunes search; "Search more" also asks [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). None of them needs an account. Deezer allows this for non-commercial use only.
 
 ## Code
 
@@ -17,7 +17,9 @@ Kotlin, Jetpack Compose, Material 3, one activity. Android 10 or newer.
 |---|---|
 | `Models.kt` | Albums, songs, mixes, and what follows from them |
 | `Store.kt` | What the phone keeps, and the backup file |
-| `Catalogue.kt` | MusicBrainz and covers, one request a second |
+| `Catalogue.kt` | Looks albums up: which database is asked when |
+| `Deezer.kt`, `Apple.kt`, `MusicBrainz.kt` | One database each |
+| `Web.kt` | Requests, and what can go wrong with them |
 | `RegalModel.kt` | All state and every action, without Android screens, so it is tested without a phone |
 | `Look.kt` | Spine colours and widths |
 | `Recommend.kt` | The words that go with a recommendation |

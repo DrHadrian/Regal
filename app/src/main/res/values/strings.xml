@@ -82,6 +82,10 @@
     <string name="search_hint">Search for an album or an artist.</string>
     <string name="search_none">No album found</string>
     <string name="search_none_body">Check the spelling, or enter it by hand.</string>
+    <string name="search_more">Search more</string>
+    <string name="search_more_body">This also looks through rare records and takes a little longer.</string>
+    <string name="kind_ep">EP</string>
+    <string name="kind_single">Single</string>
     <string name="clear">Clear</string>
     <string name="added">Added</string>
     <string name="adding">Adding</string>
@@ -114,7 +118,7 @@
     <string name="load_ask_body">The albums and mixes on this phone are replaced by those in the file. This can\'t be undone.</string>
     <string name="load_choose">Choose file</string>
     <string name="about">About</string>
-    <string name="credits">Album details come from MusicBrainz, covers from the Cover Art Archive.</string>
+    <string name="credits">Album details and covers come from Deezer, Apple and MusicBrainz with the Cover Art Archive.</string>
     <string name="version">Version %1$s</string>
     <string name="notice_added">%1$s is on your shelf</string>
     <string name="notice_album_deleted">%1$s deleted</string>

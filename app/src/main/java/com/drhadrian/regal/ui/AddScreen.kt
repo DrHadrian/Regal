@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.drhadrian.regal.Album
 import com.drhadrian.regal.Found
+import com.drhadrian.regal.Kind
 import com.drhadrian.regal.Page
 import com.drhadrian.regal.Problem
 import com.drhadrian.regal.R
@@ -76,17 +78,29 @@ fun AddScreen(model: RegalModel) {
         val results = model.results
         val problem = model.problem
         when {
-            problem != null -> Message(problemTitle(problem), body = problemBody(problem), action = stringResource(R.string.again)) { model.searchFor(model.search, 0) }
+            problem != null -> Message(problemTitle(problem), body = problemBody(problem), action = stringResource(R.string.again)) { model.searchAgain() }
             results == null -> Column(Modifier.padding(horizontal = Side, vertical = 8.dp)) {
                 Text(stringResource(R.string.search_hint), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ByHand(model)
             }
+            results.isEmpty() && model.searching -> Unit
+            results.isEmpty() && !model.thorough -> Message(stringResource(R.string.search_none), body = stringResource(R.string.search_more_body), action = stringResource(R.string.search_more), onAction = model::searchMore)
             results.isEmpty() -> Message(stringResource(R.string.search_none), body = stringResource(R.string.search_none_body), action = stringResource(R.string.by_hand)) { model.open(Page.ByHand) }
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(results, key = { it.id }) { ResultRow(model, it) }
-                item(key = "by hand") { Box(Modifier.padding(horizontal = Side)) { ByHand(model) } }
+                item(key = "by hand") {
+                    Column(Modifier.padding(horizontal = Side)) { if (model.thorough) ByHand(model) else More(model) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun More(model: RegalModel) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.not_in_list), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(model::searchMore, enabled = !model.searching) { Text(stringResource(R.string.search_more)) }
     }
 }
 
@@ -100,30 +114,42 @@ private fun ByHand(model: RegalModel) {
 
 @Composable
 private fun ResultRow(model: RegalModel, found: Found) {
-    val has = model.has(found)
+    val owned = model.owned(found)
     val adding = found.id in model.adding
     val label = stringResource(R.string.add_named, found.title)
     Column {
         Row(
             // An album that is there already opens instead.
-            Modifier.fillMaxWidth().clickable(enabled = !adding, onClickLabel = if (has) stringResource(R.string.open) else label, role = Role.Button) { if (has) model.open(Page.OfAlbum(found.id)) else model.add(found) }
+            Modifier.fillMaxWidth().clickable(enabled = !adding, onClickLabel = if (owned != null) stringResource(R.string.open) else label, role = Role.Button) { if (owned != null) model.open(Page.OfAlbum(owned.id)) else model.add(found) }
                 .heightIn(min = 72.dp).padding(horizontal = Side, vertical = 8.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            AsyncImage(model.catalogue.thumbnail(found.id), null, Modifier.size(56.dp).clip(Corner.sleeve).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentScale = ContentScale.Crop)
+            AsyncImage(found.thumbnail, null, Modifier.size(56.dp).clip(Corner.sleeve).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f)) {
                 Text(found.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (found.year == null) found.artist else stringResource(R.string.year_artist, found.artist, found.year), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(about(found), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val busy = stringResource(R.string.adding)
             when {
-                has -> Text(stringResource(R.string.added), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                owned != null -> Text(stringResource(R.string.added), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 adding -> CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = busy }, strokeWidth = 2.dp)
                 else -> Glyph(R.drawable.ic_plus)
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = Side))
     }
+}
+
+/** Enough to tell two editions apart: the artist, what it is, and the year or the number of songs. */
+@Composable
+private fun about(found: Found): String {
+    val kind = when (found.kind) {
+        Kind.Album -> null
+        Kind.EP -> stringResource(R.string.kind_ep)
+        Kind.Single -> stringResource(R.string.kind_single)
+    }
+    val size = found.year?.toString() ?: if (found.songs > 0) pluralStringResource(R.plurals.songs, found.songs, found.songs) else null
+    return listOfNotNull(found.artist, kind, size).joinToString(", ")
 }
 
 @Composable
