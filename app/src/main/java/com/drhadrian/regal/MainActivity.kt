@@ -16,6 +16,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // With the three-button navigation, too, our own bar reaches down to the edge.
+        window.isNavigationBarContrastEnforced = false
         setContent { RegalTheme { Root(model) } }
     }
 }
