@@ -65,7 +65,7 @@ class Catalogue(
     suspend fun cover(address: String): ByteArray? = web.picture(address)
 
     /** Singles come last: they are rarely what is meant, and there are many. The same album is listed only once. */
-    private fun sorted(found: List<Found>) = found.distinctBy { listOf(nameOf(it.title, it.artist), it.kind, it.songs, it.year) }.sortedBy { it.kind == Kind.Single }
+    private fun sorted(found: List<Found>) = found.distinctBy { it.id }.distinctBy { listOf(nameOf(it.title, it.artist), it.kind, it.songs, it.year) }.sortedBy { it.kind == Kind.Single }
 }
 
 private val REMASTER = Regex("""\s+(?:[(\[][^()\[\]]*\bremaster(?:ed)?\b[^()\[\]]*[)\]]|-\s[^-]*\bremaster(?:ed)?\b.*)$""", RegexOption.IGNORE_CASE)
