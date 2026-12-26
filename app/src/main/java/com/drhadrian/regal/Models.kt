@@ -26,8 +26,8 @@ data class Track(
 ) {
     val side: String? get() = SIDE.matchEntire(number)?.groupValues?.get(1)
 
-    private companion object {
-        val SIDE = Regex("([A-Z])\\d*")
+    internal companion object {
+        private val SIDE = Regex("([A-Z])\\d*")
     }
 }
 

@@ -169,7 +169,7 @@ class RegalModelTest {
     @Test
     fun `the backup brings everything back, covers too`() {
         val from = File.createTempFile("from", "").apply { delete(); mkdirs() }
-        val to = File.createTempFile("to", "").apply { delete(); mkdirs() }
+        val to = File.createTempFile("into", "").apply { delete(); mkdirs() }
         File(from, "x.jpg").writeBytes(byteArrayOf(1, 2, 3))
         val library = Library(albums = listOf(album("a", 5, 0).copy(cover = "x.jpg", note = "Größe")), mixes = listOf(Mix("m", "Evening", "", listOf(Song("a", 0)))))
         val file = ByteArrayOutputStream().also { Backup.write(library, from, it) }.toByteArray()
@@ -188,7 +188,7 @@ class RegalModelTest {
 
     @Test
     fun `a backup can't point to other files on the phone`() {
-        val folder = File.createTempFile("to", "").apply { delete(); mkdirs() }
+        val folder = File.createTempFile("into", "").apply { delete(); mkdirs() }
         val library = Library(albums = listOf(album("a").copy(cover = "../secret"), album("a")))
         val file = ByteArrayOutputStream().also { Backup.write(library, folder, it) }.toByteArray()
         val read = Backup.read(ByteArrayInputStream(file), folder)
