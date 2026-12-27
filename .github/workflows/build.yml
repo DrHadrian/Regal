@@ -19,8 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # The emulator costs several minutes, so it runs on main, for releases, by hand, or when a commit says [screens].
-      SCREENS: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screens]') }}
+      # Without it, films come from Wikipedia (README, "Films").
+      TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+      # The emulator costs several minutes, so it runs on the default branch, for releases, by hand, or when a commit says [screens].
+      SCREENS: ${{ github.ref == 'refs/heads/first-version' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screens]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,8 +31,8 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          # Saving the cache takes half a minute; branches read what main saved.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && !contains(github.event.head_commit.message, '[screens]') }}
+          # Saving the cache takes half a minute; branches read what the default branch saved.
+          cache-read-only: ${{ github.ref != 'refs/heads/first-version' && !contains(github.event.head_commit.message, '[screens]') }}
       - name: Compile, logic tests, lint
         run: ./gradlew --continue testDebugUnitTest lintDebug assembleDebug compileDebugAndroidTestKotlin
       - name: Build the screen tests
@@ -74,8 +76,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "regal-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "regal-${GITHUB_REF_NAME}.apk" --generate-notes
+          cp app/build/outputs/apk/release/app-release.apk "ratings-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "ratings-${GITHUB_REF_NAME}.apk" --generate-notes
       - uses: actions/upload-artifact@v4
         if: always()
         with:

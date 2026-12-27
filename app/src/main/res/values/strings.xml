@@ -1,153 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Regal</string>
-    <string name="back">Back</string>
-    <string name="save">Save</string>
-    <string name="cancel">Cancel</string>
-    <string name="more">More</string>
-    <string name="open">Open</string>
-    <string name="undo">Undo</string>
-    <string name="all">All</string>
-    <string name="done">Done</string>
-    <string name="by">%1$s by %2$s</string>
-    <string name="turn">Turn to the front</string>
-    <string name="vinyls_of">%1$d of 5 vinyls</string>
-    <string name="word_0">Not rated yet</string>
-    <string name="word_1">Not for me</string>
-    <string name="word_2">It\'s okay</string>
-    <string name="word_3">I like it</string>
-    <string name="word_4">I love it</string>
-    <string name="word_5">A favourite</string>
-    <string name="shelf_love">Love</string>
-    <string name="shelf_like">Like</string>
-    <string name="shelf_not_for_me">Not for me</string>
-    <string name="shelf_not_rated">Not rated</string>
-    <string name="group_5">Favourites</string>
-    <string name="group_4">Love</string>
-    <string name="group_3">Like</string>
-    <string name="group_2">Okay</string>
-    <string name="group_1">Not for me</string>
-    <string name="tab_albums">Albums</string>
-    <string name="tab_tunes">Tunes</string>
-    <string name="tab_rate">Rate</string>
-    <string name="tab_settings">Settings</string>
-    <string name="show_grid">Show as covers</string>
-    <string name="show_shelf">Show as shelf</string>
-    <string name="add_album">Add album</string>
-    <string name="add_first">Add your first album</string>
-    <string name="love_empty">Albums you love stand here, so you can find them when a friend asks.</string>
-    <string name="like_empty">Good albums that aren\'t your favourites.</string>
-    <string name="released">Released</string>
-    <string name="length">Length</string>
-    <string name="genre">Genre</string>
-    <string name="side">Side %1$s</string>
-    <string name="rate">Rate</string>
-    <string name="recommend">Recommend</string>
-    <string name="next_song">Next song</string>
-    <string name="next_album">Next album</string>
+    <!-- A working title: the real name isn't decided yet. -->
+    <string name="app_name">Ratings</string>
+
+    <string name="home">Home</string>
+    <string name="search">Search</string>
+    <string name="diary">Diary</string>
+    <string name="library">Library</string>
     <string name="later">Later</string>
-    <string name="from_songs">From your songs</string>
-    <string name="my_note">My note</string>
-    <string name="note_empty">What do you like about it? Tap to write.</string>
-    <string name="write_note">Write a note</string>
-    <string name="add_to_mix">Add to a mix</string>
-    <string name="change_cover">Change cover</string>
-    <string name="edit_album">Change details</string>
-    <string name="delete_album">Delete album</string>
-    <string name="rate_nothing">Nothing to rate yet</string>
-    <string name="rate_nothing_body">Add an album, then rate it song by song here.</string>
-    <string name="rate_done">Everything is rated</string>
-    <string name="rate_done_body">New albums show up here until every song has its vinyls.</string>
-    <string name="to_shelf">Look at the shelf</string>
-    <string name="song_of">%1$s, song %2$d of %3$d</string>
-    <string name="mixes">Mixes</string>
-    <string name="new_mix">New mix</string>
-    <string name="change_mix">Change mix</string>
-    <string name="delete_mix">Delete mix</string>
-    <string name="save_mix">Save mix</string>
+    <string name="add_something">Add something</string>
+    <string name="back">Back</string>
+    <string name="more">More</string>
+    <string name="close">Close</string>
+    <string name="open">Open</string>
+    <string name="closed">Closed</string>
+
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="other_day">Other day</string>
+    <string name="choose">Choose</string>
+    <string name="this_week">This week</string>
+    <!-- Earlier in December -->
+    <string name="earlier_in">Earlier in %1$s</string>
+
+    <string name="album">Album</string>
+    <string name="film">Film</string>
+    <string name="one_series">Series</string>
+    <string name="all">All</string>
+    <string name="music">Music</string>
+    <string name="films">Films</string>
+    <string name="series">Series</string>
+    <plurals name="tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="seasons">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+    <string name="minutes">%1$d min</string>
+    <string name="hours">%1$d h</string>
+    <string name="hours_minutes">%1$d h %2$d min</string>
+    <string name="episode">Episode %1$d</string>
+    <string name="season">Season %1$d</string>
+    <string name="specials">Specials</string>
+    <!-- Lighthouse Shift, episode 3 -->
+    <string name="of_series">%1$s, episode %2$d</string>
+
+    <string name="rate">Rate</string>
+    <string name="rate_name">Rate %1$s</string>
+    <string name="rate_it">%1$s has no score yet. Rate it</string>
     <string name="change">Change</string>
-    <string name="mix_named">Mix: %1$s</string>
-    <string name="mix_fallback">My mix</string>
-    <string name="mix_start">Tap songs to add them.</string>
-    <string name="songs_minutes">%1$s, %2$d min</string>
-    <string name="line_empty">What is it for? Tap to write a line.</string>
-    <string name="your_favourites">Your favourites</string>
-    <string name="more_songs">More songs</string>
-    <string name="only_favourites">Favourites</string>
-    <string name="search_songs">Search your songs</string>
-    <string name="nothing_found">Nothing found</string>
-    <string name="name">Name</string>
-    <string name="tunes_empty">No favourites yet</string>
-    <string name="tunes_empty_body">Songs with five vinyls are listed here.</string>
-    <string name="search_albums">Album or artist</string>
-    <string name="search_hint">Search for an album or an artist.</string>
-    <string name="search_none">No album found</string>
-    <string name="search_none_body">Check the spelling, or enter it by hand.</string>
-    <string name="search_more">Search more</string>
-    <string name="search_more_body">This also looks through rare records and takes a little longer.</string>
-    <string name="kind_ep">EP</string>
-    <string name="kind_single">Single</string>
-    <string name="clear">Clear</string>
+    <string name="change_score">Your score, %1$s. Change it</string>
+    <string name="score_spoken">Your score, %1$s</string>
+    <string name="save">Save</string>
+    <string name="undo">Undo</string>
+    <string name="saved">Saved</string>
+    <string name="not_saved">Not saved</string>
     <string name="added">Added</string>
-    <string name="adding">Adding</string>
-    <string name="add_named">Add %1$s</string>
-    <string name="not_in_list">Not in the list?</string>
-    <string name="by_hand">Enter by hand</string>
-    <string name="field_title">Album</string>
-    <string name="field_artist">Artist</string>
-    <string name="field_year">Year</string>
-    <string name="field_songs">Songs, one on each line</string>
-    <string name="again">Try again</string>
-    <string name="problem_offline">No connection</string>
-    <string name="problem_offline_body">Check your internet and try again.</string>
-    <string name="problem_busy">Too many people are searching</string>
-    <string name="problem_busy_body">Wait a moment and try again.</string>
-    <string name="problem_server">The music database doesn\'t answer</string>
-    <string name="problem_server_body">Try again later, or enter the album by hand.</string>
-    <string name="start_with">Start with these</string>
-    <string name="show_rating">Show my rating</string>
-    <string name="show_note">Show my note</string>
-    <string name="add_line">Add a line</string>
-    <string name="copy_text">Copy text</string>
-    <string name="send_picture">Send picture</string>
-    <string name="year_artist">%1$s, %2$d</string>
-    <string name="settings_backup">Your albums</string>
-    <string name="settings_backup_body">Everything stays on this phone. Save it to a file to keep it safe or to move to another phone.</string>
-    <string name="save_file">Save to a file</string>
-    <string name="load_file">Load from a file</string>
-    <string name="load_ask">Replace your albums?</string>
-    <string name="load_ask_body">The albums and mixes on this phone are replaced by those in the file. This can\'t be undone.</string>
-    <string name="load_choose">Choose file</string>
+    <string name="removed">Removed</string>
+    <string name="seen">Seen</string>
+    <string name="heard">Heard</string>
+
+    <string name="score_for">Your score for %1$s</string>
+    <string name="type_score">Type your score</string>
+    <string name="between">Between %1$s and %2$s</string>
+    <string name="new_best">Your new number one</string>
+    <string name="lowest">Your lowest so far</string>
+    <string name="first_score">Your first score</string>
+    <string name="change_day">%1$s. Change the day</string>
+    <string name="add_note">Add a note</string>
+    <string name="note_hint">A line about it</string>
+    <string name="lower">One tenth lower</string>
+    <string name="higher">One tenth higher</string>
+    <string name="swipe_to_save">Swipe down to save</string>
+    <string name="let_go">Let go to save</string>
+    <string name="close_unsaved">Close without saving</string>
+    <string name="rated_today">Rated today</string>
+    <string name="rated_yesterday">Rated yesterday</string>
+    <string name="rated_on">Rated on %1$s</string>
+
+    <string name="still_watching">Still watching</string>
+    <string name="next">Next: %1$s</string>
+    <string name="of">%1$d of %2$d</string>
+    <string name="best_this_year">Your best this year</string>
+    <string name="rated_in">Rated in %1$s</string>
+    <string name="finished_now">Finished just now</string>
+    <string name="finished_today">Finished today</string>
+    <string name="finished_yesterday">Finished yesterday</string>
+    <string name="finished_on">Finished on %1$s</string>
+
+    <string name="show_list">Show as a list</string>
+    <string name="show_grid">Show as a grid</string>
+    <string name="show_calendar">Show as a calendar</string>
+    <string name="earlier_month">Earlier month</string>
+    <string name="later_month">Later month</string>
+    <string name="whole_note">Show the whole note</string>
+    <string name="shorten_note">Shorten the note</string>
+    <!-- 2 episodes, 9.2 on average -->
+    <string name="average">%1$s, %2$s on average</string>
+    <!-- Album, finished -->
+    <string name="finished">%1$s, finished</string>
+    <string name="out">Out %1$s</string>
+
+    <string name="episodes_title">Episodes</string>
+    <string name="up_next">Up next</string>
+    <string name="not_seen">Not seen yet</string>
+    <!-- Five of eight episodes seen -->
+    <string name="seen_of">%1$s of %2$s episodes seen</string>
+    <string name="all_seen">All %1$s episodes seen</string>
+    <string-array name="numbers">
+        <item>zero</item>
+        <item>one</item>
+        <item>two</item>
+        <item>three</item>
+        <item>four</item>
+        <item>five</item>
+        <item>six</item>
+        <item>seven</item>
+        <item>eight</item>
+        <item>nine</item>
+        <item>ten</item>
+        <item>eleven</item>
+        <item>twelve</item>
+    </string-array>
+    <string name="your_ratings">Your ratings</string>
     <string name="about">About</string>
-    <string name="credits">Album details and covers come from Deezer, Apple and MusicBrainz with the Cover Art Archive.</string>
+    <string name="label">Label</string>
+    <string name="director">Director</string>
+    <string name="network">Network</string>
+    <string name="length">Length</string>
+    <string name="released">Released</string>
+    <string name="show_in_library">Show in library</string>
+    <string name="next_seen">Next episode seen</string>
+    <string name="write_reason">Note why</string>
+    <string name="reason_hint">Why you want it</string>
+    <string name="remove_score">Remove score</string>
+    <string name="remove_title">Remove from library</string>
+    <string name="look_up_again">Look up again</string>
+
+    <string name="search_hint">Music, films, series</string>
+    <string name="search_label">Search music, films and series</string>
+    <string name="clear">Clear</string>
+    <string name="recent">Recent</string>
+    <string name="new_titles">New</string>
+    <string name="in_library">In your library</string>
+    <string name="keep_for_later">Keep %1$s for later</string>
+    <string name="no_longer_later">%1$s is kept for later. Remove it</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="nothing_found_text">Check the spelling or try fewer letters</string>
+    <string name="try_again">Try again</string>
+    <string name="no_search">Search didn\'t work</string>
+    <string name="no_details">Details are missing</string>
+    <string name="offline">There is no connection. What you saved is still here.</string>
+    <string name="busy">Too many questions at once. Wait a moment.</string>
+    <string name="server">The database didn\'t answer.</string>
+
+    <string name="empty_home">Nothing rated yet</string>
+    <string name="empty_home_text">Tap plus to add your first one.</string>
+    <string name="empty_library">Nothing here yet</string>
+    <string name="empty_library_text">What you rate or tick off shows up here, the best first.</string>
+    <string name="empty_later">Nothing here yet</string>
+    <string name="empty_later_text">Tap the bookmark on anything you find, and it waits here.</string>
+    <string name="find_something">Find something</string>
+    <string name="empty_diary">Nothing here yet</string>
+    <string name="empty_diary_text">Rate something and it shows up here.</string>
+    <string name="empty_day">Nothing on this day</string>
+    <string name="empty_search">What did you finish last?</string>
+    <string name="empty_search_text">Type a title, an artist or a few letters of it.</string>
+
+    <string name="about_app">About this app</string>
+    <string name="about_text">Your ratings stay on this phone. Android backs them up with your Google account if you allow it. Only what you type into the search leaves the phone.</string>
+    <string name="sources">Where the titles come from</string>
+    <string name="source_music">Deezer and Apple</string>
+    <string name="source_music_text">Albums, tracks and covers</string>
+    <string name="source_series">TVmaze</string>
+    <string name="source_series_text">Series and episodes, licensed under CC BY-SA</string>
+    <string name="source_tmdb">TMDB</string>
+    <string name="source_tmdb_text">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="source_films">Wikipedia</string>
+    <string name="source_films_text">Films, texts licensed under CC BY-SA</string>
+    <string name="source_font">Roboto</string>
+    <string name="source_font_text">The font, licensed under the SIL Open Font License</string>
     <string name="version">Version %1$s</string>
-    <string name="notice_added">%1$s is on your shelf</string>
-    <string name="notice_album_deleted">%1$s deleted</string>
-    <string name="notice_added_to_mix">Added to %1$s</string>
-    <string name="notice_bad_picture">This picture can\'t be used</string>
-    <string name="notice_exported">Saved to the file</string>
-    <string name="notice_export_failed">Saving didn\'t work. Try another folder.</string>
-    <string name="notice_imported">Your albums are back</string>
-    <string name="notice_import_failed">This isn\'t a Regal file, or it is damaged</string>
-    <string name="notice_copied">Text copied</string>
-    <string name="notice_share_failed">The picture couldn\'t be sent</string>
-    <string name="notice_offline">%1$s wasn\'t added: no connection</string>
-    <string name="notice_busy">%1$s wasn\'t added: try again in a moment</string>
-    <string name="notice_server">%1$s wasn\'t added: the music database doesn\'t answer</string>
-    <string name="notice_no_tracks">No songs known for %1$s. Enter it by hand.</string>
-    <plurals name="albums">
-        <item quantity="one">album</item>
-        <item quantity="other">albums</item>
-    </plurals>
-    <plurals name="albums_to_rate">
-        <item quantity="one">album to rate</item>
-        <item quantity="other">albums to rate</item>
-    </plurals>
-    <plurals name="favourites">
-        <item quantity="one">favourite tune</item>
-        <item quantity="other">favourite tunes</item>
-    </plurals>
-    <plurals name="songs">
-        <item quantity="one">%d song</item>
-        <item quantity="other">%d songs</item>
-    </plurals>
 </resources>

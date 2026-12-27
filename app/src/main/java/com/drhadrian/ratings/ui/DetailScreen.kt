@@ -1,0 +1,389 @@
+package com.drhadrian.ratings.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.size.Size
+import coil3.toBitmap
+import com.drhadrian.ratings.AppModel
+import com.drhadrian.ratings.Kind
+import com.drhadrian.ratings.Part
+import com.drhadrian.ratings.R
+import com.drhadrian.ratings.Tab
+import com.drhadrian.ratings.Title
+import com.drhadrian.ratings.fourOf
+import com.drhadrian.ratings.isOut
+import com.drhadrian.ratings.seedOf
+import com.drhadrian.ratings.shown
+import java.time.LocalDate
+
+/** The tint of a title. It comes from its picture and is worked out once. */
+@Composable
+fun tintFor(model: AppModel, title: Title?): Tint {
+    val look = LocalLook.current
+    val context = LocalContext.current
+    val id = title?.id
+    LaunchedEffect(id, title?.picture, title?.seed == null) {
+        if (title == null || title.picture == null || title.seed != null) return@LaunchedEffect
+        val request = ImageRequest.Builder(context).data(title.picture).size(Size(64, 64)).allowHardware(false).build()
+        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
+        val bitmap = result.image.toBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        seedOf(pixels, bitmap.width)?.let { model.learn(title.id, it) }
+    }
+    val seed = title?.seed
+    return remember(seed, look) { if (seed == null) look.app else tintOf(fourOf(seed, look.dark)) }
+}
+
+@Composable
+fun DetailScreen(model: AppModel, title: Title) {
+    val look = LocalLook.current
+    val behind = rememberBehind()
+    val overview = model.overview
+    val today = model.today()
+    val upNext = if (title.kind != Kind.Series || overview.finished(title)) null else overview.next(title, today)
+    val seasons = title.parts.map { it.season }.distinct()
+    val last = title.parts.lastOrNull { overview.seen(title.id, it.id) }
+    var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
+    val season = chosen?.takeIf { it in seasons } ?: upNext?.season ?: last?.season ?: seasons.firstOrNull() ?: 1
+    var menu by remember { mutableStateOf(false) }
+    val history = overview.history(title.id)
+    val wish = overview.wish(title.id)
+    var writing by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().behind(behind, look.page)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = endOf(false))) {
+                item("hero") { Hero(model, title, season) }
+                if (wish != null && (writing || wish.note.isNotBlank())) item("reason") { Reason(wish.note, writing, { writing = true }) { model.setReason(title, it); writing = false } }
+                if (title.parts.isEmpty() && model.loading[title.id] == true && title.kind != Kind.Film) item("waiting") { Waiting(4, Modifier.padding(top = 8.dp)) }
+                model.problems[title.id]?.let { problem ->
+                    item("problem") { Empty(stringResource(R.string.no_details), problemText(problem), Modifier.padding(top = 24.dp), stringResource(R.string.try_again)) { model.refresh(title.id, true) } }
+                }
+                if (title.kind == Kind.Music && title.parts.isNotEmpty()) {
+                    item("space") { Gap(8) }
+                    items(title.parts, { "part ${it.id}" }) { TrackRow(model, title, it) }
+                } else if (title.parts.isNotEmpty()) {
+                    item("episodes") { EpisodesTitle(seasons, season) { chosen = it } }
+                    items(title.parts.filter { it.season == season }, { "part ${it.id}" }) { EpisodeRow(model, title, it, it == upNext, today) }
+                }
+                if (history.isNotEmpty()) {
+                    item("history") { DetailTitle(stringResource(R.string.your_ratings), title.kind == Kind.Film) }
+                    items(history, { "rating ${it.id}" }) { entry ->
+                        val day = LocalDate.ofEpochDay(entry.day)
+                        LineRow(Modifier.padding(start = 16.dp).pressRow { model.rate(title, null, day) }) {
+                            Label(when_(day, today), Type.body, Modifier.weight(1f))
+                            entry.score?.let { Number(it, Type.medium) }
+                        }
+                    }
+                }
+                item("about") { About(title, title.kind == Kind.Film && history.isEmpty()) }
+            }
+        }
+        val top = 36.dp + LocalEdge.current.top
+        Round(R.drawable.ic_back, stringResource(R.string.back), behind, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = top), model::back)
+        Round(R.drawable.ic_more, stringResource(R.string.more), behind, Modifier.align(Alignment.TopEnd).padding(top = top, end = 16.dp)) { menu = !menu }
+        if (menu) {
+            BackHandler { menu = false }
+            Veil(Color.Transparent, stringResource(R.string.close)) { menu = false }
+            Menu(model, title, upNext, behind, Modifier.align(Alignment.TopEnd).padding(top = top + 56.dp, end = 16.dp), { writing = true }) { menu = false }
+        }
+    }
+}
+
+/** A round corner on glass, over the picture. */
+@Composable
+fun Round(icon: Int, label: String, behind: Behind, modifier: Modifier, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) Corner.pressed else Corner.inPanel, Motion.press())
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, Motion.press())
+    Box(modifier.size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }.glass(behind, look.panel, Soft(corner)).clickable(touch, null, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) { Glyph(icon) }
+}
+
+@Composable
+private fun Menu(model: AppModel, title: Title, upNext: Part?, behind: Behind, modifier: Modifier, onWrite: () -> Unit, onClose: () -> Unit) {
+    val look = LocalLook.current
+    val overview = model.overview
+    val shadow = Shadow(16.dp, Black.copy(alpha = 0.14f), offset = DpOffset(0.dp, 4.dp))
+    Column(modifier.dropShadow(Soft(Corner.panel), shadow).width(232.dp).glass(behind, look.panel, Soft(Corner.panel)).padding(vertical = 8.dp)) {
+        val entry = @Composable { icon: Int, text: Int, action: () -> Unit ->
+            val touch = remember { MutableInteractionSource() }
+            val pressed by touch.collectIsPressedAsState()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).background(if (pressed) look.neutral else Color.Transparent).clickable(touch, null, role = Role.Button) { onClose(); action() }.padding(horizontal = 16.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Glyph(icon)
+                Label(stringResource(text), Type.bodyMedium)
+            }
+        }
+        if (model.saved(title.id)) entry(R.drawable.ic_library, R.string.show_in_library) { model.showsLater = overview.wish(title.id) != null; model.choose(Tab.Library) }
+        if (overview.wish(title.id) != null) entry(R.drawable.ic_edit, R.string.write_reason, onWrite)
+        if (upNext != null) entry(R.drawable.ic_done, R.string.next_seen) { model.tick(title, upNext) }
+        if (overview.score(title.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title) }
+        if (model.saved(title.id)) entry(R.drawable.ic_delete, R.string.remove_title) { model.remove(title) }
+        entry(R.drawable.ic_search, R.string.look_up_again) { model.refresh(title.id, true) }
+    }
+}
+
+/** Why it is kept for later. A tap changes it. */
+@Composable
+private fun Reason(note: String, writing: Boolean, onWrite: () -> Unit, onDone: (String) -> Unit) {
+    val place = Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp)
+    if (writing) {
+        var text by rememberSaveable { mutableStateOf(note) }
+        NoteField(text, { text = it }, stringResource(R.string.reason_hint), place, focus = true) { onDone(text) }
+    } else {
+        Label(note, Type.body, place.clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.write_reason), onClick = onWrite).fillMaxWidth(), lines = 6)
+    }
+}
+
+@Composable
+private fun Hero(model: AppModel, title: Title, season: Int) {
+    val behind = rememberBehind()
+    val height = 440.dp + LocalEdge.current.top
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
+        Box(Modifier.fillMaxSize().clipToBounds().behind(behind, LocalLook.current.raised)) {
+            if (title.kind == Kind.Music) {
+                // A square cover fills the width and stands on the lower edge.
+                val side = maxOf(512.dp, maxWidth, height)
+                Picture(title.picture, title.name, Modifier.standing(side))
+            } else {
+                Picture(title.picture, title.name, Modifier.fillMaxSize())
+            }
+        }
+        Panel(model, title, season, behind)
+    }
+}
+
+/** A square larger than its place: centred sideways, and standing on the lower edge. */
+private fun Modifier.standing(side: Dp): Modifier = layout { measurable, place ->
+    val length = side.roundToPx()
+    val square = measurable.measure(Constraints.fixed(length, length))
+    layout(place.maxWidth, place.maxHeight) { square.place((place.maxWidth - length) / 2, place.maxHeight - length) }
+}
+
+@Composable
+private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: Behind) {
+    val look = LocalLook.current
+    val overview = model.overview
+    val today = model.today()
+    val score = overview.score(title.id)
+    val (seen, total) = if (title.kind == Kind.Series) overview.progress(title, season) else 0 to 0
+    val sofar = seen > 0 && title.kind == Kind.Series
+    Box(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().heightIn(min = 152.dp).glass(behind, look.panel, Soft(Corner.panel)) { if (score != null) panelGlow(score, look.dark) }) {
+        Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 16.dp, bottom = 16.dp)) {
+            Label(title.name, Type.title, Modifier.padding(end = if (score != null) 96.dp else 4.dp).semantics { heading() })
+            Gap(2)
+            Label(if (sofar) progressText(seen, total) else underline(title), Type.labelMedium, Modifier.padding(end = if (score != null) 96.dp else 4.dp))
+            Box(Modifier.height(18.dp)) { if (sofar) Wave(seen.toFloat() / total, Modifier.padding(top = 4.dp).width(200.dp)) }
+            if (score != null) {
+                Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                    val entry = overview.history(title.id).first()
+                    val day = LocalDate.ofEpochDay(entry.day)
+                    val words = when (day) {
+                        today -> stringResource(R.string.rated_today)
+                        today.minusDays(1) -> stringResource(R.string.rated_yesterday)
+                        else -> stringResource(R.string.rated_on, shortDate(day, today))
+                    }
+                    Label(entry.note.ifBlank { words }, Type.caption, Modifier.weight(1f), lines = 2)
+                    TintButton(stringResource(R.string.change), { model.rate(title) })
+                }
+            } else {
+                Choices(model, title, outOn(title, today))
+            }
+        }
+        if (score != null) {
+            Press({ model.rate(title) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) { Label(shown(score), Type.panel.fixed(1.1f), Modifier.padding(horizontal = 12.dp)) }
+        }
+    }
+}
+
+/** Without a score: keep it, tick it off, or rate it. What isn't out yet can only be kept. */
+@Composable
+private fun Choices(model: AppModel, title: Title, out: String?) {
+    val overview = model.overview
+    BoxWithConstraints {
+        val gap = if (maxWidth < 320.dp) 8.dp else 16.dp
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
+                val seen = overview.latest(title.id)?.let { it.score == null } == true
+                GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel)
+                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { model.tick(title) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel)
+            }
+            if (out == null) TintButton(stringResource(R.string.rate), { model.rate(title) }) else Label(out, Type.labelMedium, Modifier.padding(end = 4.dp))
+        }
+    }
+}
+
+/** "Five of eight episodes seen". */
+@Composable
+private fun progressText(seen: Int, total: Int): String {
+    val words = stringArrayResource(R.array.numbers)
+    val first = words.getOrNull(seen)?.replaceFirstChar { it.uppercase() } ?: "$seen"
+    val second = words.getOrNull(total) ?: "$total"
+    return if (seen == total) stringResource(R.string.all_seen, second) else if (words.getOrNull(total) == null) stringResource(R.string.seen_of, "$seen", "$total") else stringResource(R.string.seen_of, first, second)
+}
+
+@Composable
+private fun TrackRow(model: AppModel, title: Title, part: Part) {
+    val look = LocalLook.current
+    val score = model.overview.score(title.id, part.id)
+    Row(Modifier.pressRow { model.rate(title, part) }.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label("${part.number}", Type.body, Modifier.width(32.dp), look.muted)
+        LineRow {
+            Label(part.name, Type.body, Modifier.weight(1f).padding(end = 16.dp))
+            if (score != null) Number(score, Type.medium) else if (model.overview.seen(title.id, part.id)) Glyph(R.drawable.ic_unrated, color = look.muted)
+        }
+    }
+}
+
+@Composable
+private fun EpisodesTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp).fillMaxWidth().heightIn(min = 40.dp)) {
+        SectionTitle(stringResource(R.string.episodes_title), Modifier.align(Alignment.CenterStart))
+        if (seasons.size > 1) {
+            Box(Modifier.align(Alignment.CenterEnd)) {
+                Press({ open = true }, Modifier.height(40.dp), Modifier.heightIn(min = 40.dp), Corner.panel, color = LocalLook.current.neutral) {
+                    Row(Modifier.padding(start = 16.dp, end = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                        Label(seasonName(season), Type.label)
+                        Glyph(R.drawable.ic_down, Modifier.size(20.dp))
+                    }
+                }
+                if (open) SeasonMenu(seasons, season, { open = false }) { open = false; onChoose(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun seasonName(season: Int): String = if (season == 0) stringResource(R.string.specials) else stringResource(R.string.season, season)
+
+/** It floats in a window of its own, where nothing lies behind that could be blurred, so it is plain. */
+@Composable
+private fun SeasonMenu(seasons: List<Int>, season: Int, onClose: () -> Unit, onChoose: (Int) -> Unit) {
+    val look = LocalLook.current
+    val tint = LocalTint.current
+    val shadow = Shadow(16.dp, Black.copy(alpha = 0.14f), offset = DpOffset(0.dp, 4.dp))
+    Popup(Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        Column(Modifier.dropShadow(Soft(Corner.panel), shadow).background(look.raised, Soft(Corner.panel)).hairline(Soft(Corner.panel), look.hairline).width(168.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
+            seasons.forEach { Press({ onChoose(it) }, Modifier.fillMaxWidth(), Modifier.fillMaxWidth().heightIn(min = 48.dp), color = if (it == season) tint.container else Color.Transparent, selected = it == season) { Label(seasonName(it), Type.bodyMedium, color = if (it == season) tint.onContainer else look.text) } }
+        }
+    }
+}
+
+/** Seen episodes show their score, the next one the button; swiping to the left ticks one off. */
+@Composable
+private fun EpisodeRow(model: AppModel, title: Title, part: Part, next: Boolean, today: LocalDate) {
+    val look = LocalLook.current
+    val seen = model.overview.seen(title.id, part.id)
+    val score = model.overview.score(title.id, part.id)
+    val out = part.isOut(today)
+    val released = part.released
+    Swiped(stringResource(R.string.seen), { model.tick(title, part) }, enabled = out && !seen) {
+        val row = if (out) Modifier.pressRow { model.rate(title, part) } else Modifier
+        Row(row.fillMaxWidth().padding(start = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Picture(part.picture ?: title.picture, part.name, Modifier.size(100.dp, 56.dp), Corner.inPanel)
+            Row(Modifier.weight(1f).heightIn(min = 80.dp).divided().padding(end = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Label(nameOf(part), Type.bodyMedium)
+                    Label(
+                        when {
+                            seen -> stringResource(R.string.seen)
+                            !out && released != null -> stringResource(R.string.out, shortDate(LocalDate.ofEpochDay(released), today))
+                            next -> stringResource(R.string.up_next)
+                            else -> stringResource(R.string.not_seen)
+                        },
+                        Type.caption, color = look.muted,
+                    )
+                }
+                if (score != null) Number(score, Type.medium) else if (seen) Unrated(nameOf(part), { model.rate(title, part) }, Modifier.offset(x = 12.dp)) else if (next) SmallButton(stringResource(R.string.rate), { model.rate(title, part) }, label = stringResource(R.string.rate_name, nameOf(part)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailTitle(text: String, first: Boolean) = SectionTitle(text, Modifier.padding(start = 16.dp, top = if (first) 26.dp else 24.dp, end = 16.dp, bottom = 10.dp))
+
+@Composable
+private fun About(title: Title, first: Boolean) {
+    val released = title.released?.let { longDate(LocalDate.ofEpochDay(it)) } ?: title.year?.toString()
+    val rows = listOf(
+        when (title.kind) {
+            Kind.Music -> R.string.label to title.label
+            Kind.Film -> R.string.director to title.by
+            Kind.Series -> R.string.network to title.by
+        },
+        R.string.length to lengthOf(title).orEmpty(), R.string.released to released.orEmpty(),
+    ).filter { it.second.isNotBlank() }
+    if (title.about.isBlank() && rows.isEmpty()) return
+    Column {
+        DetailTitle(stringResource(R.string.about), first)
+        if (title.about.isNotBlank()) Label(title.about, Type.body, Modifier.padding(end = 16.dp, start = 16.dp, bottom = 12.dp), lines = Int.MAX_VALUE)
+        rows.forEach { (name, text) ->
+            LineRow(Modifier.padding(start = 16.dp).semantics(mergeDescendants = true) { }) {
+                Label(stringResource(name), Type.body, Modifier.width(112.dp), LocalLook.current.muted)
+                Label(text, Type.body, Modifier.weight(1f))
+            }
+        }
+    }
+}

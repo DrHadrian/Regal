@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the ratings. Pictures are loaded again, and would not fit into a backup. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="ratings.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="ratings.json" />
+    </device-transfer>
+</data-extraction-rules>
