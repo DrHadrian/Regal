@@ -200,10 +200,11 @@ private fun Hero(model: AppModel, title: Title, season: Int) {
     val behind = rememberBehind()
     val height = 440.dp + LocalEdge.current.top
     BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
+        val wide = maxWidth
         Box(Modifier.fillMaxSize().clipToBounds().behind(behind, LocalLook.current.raised)) {
             if (title.kind == Kind.Music) {
                 // A square cover fills the width and stands on the lower edge.
-                val side = maxOf(512.dp, maxWidth, height)
+                val side = maxOf(512.dp, wide, height)
                 Picture(title.picture, title.name, Modifier.standing(side))
             } else {
                 Picture(title.picture, title.name, Modifier.fillMaxSize())
