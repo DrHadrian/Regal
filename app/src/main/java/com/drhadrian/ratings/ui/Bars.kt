@@ -65,27 +65,28 @@ fun endOf(addButton: Boolean): Dp = (if (addButton) 176.dp else 112.dp) + LocalE
 fun BoxScope.NavigationBar(behind: Behind, selected: Tab, joined: Boolean, onChoose: (Tab) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
-    val view = LocalView.current
     val corner by animateDpAsState(if (joined) Corner.joined else 0.dp, Motion.fast())
     val line = look.hairline
     Box(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(behind, look.bar, Soft(corner, corner, 0.dp, 0.dp), Color.Unspecified)
             .drawBehind { drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(bottom = LocalEdge.current.bottom),
     ) {
-        Following(Tab.entries.size, selected.ordinal, 8.dp, 48.dp, Corner.inPanel, { onChoose(Tab.entries[it]) }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(72.dp)) { i, follower ->
-            val tab = Tab.entries[i]
-            val on = i == follower.nearest
-            val (icon, name) = when (tab) {
-                Tab.Home -> (if (on) R.drawable.ic_home_on else R.drawable.ic_home) to R.string.home
-                Tab.Search -> R.drawable.ic_search to R.string.search
-                Tab.Diary -> R.drawable.ic_diary to R.string.diary
-                Tab.Library -> (if (on) R.drawable.ic_library_on else R.drawable.ic_library) to R.string.library
+        val choices = Tab.entries.map { tab ->
+            val (icon, filled) = when (tab) {
+                Tab.Home -> R.drawable.ic_home to R.drawable.ic_home_on
+                Tab.Search -> R.drawable.ic_search to R.drawable.ic_search
+                Tab.Diary -> R.drawable.ic_diary to R.drawable.ic_diary
+                Tab.Library -> R.drawable.ic_library to R.drawable.ic_library_on
             }
-            val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
-            Press({ if (tab != selected) view.choose(); onChoose(tab) }, Modifier.weight(1f).height(72.dp), Modifier.fillMaxWidth().height(48.dp), label = stringResource(name), selected = tab == selected, role = Role.Tab) {
-                Crossfade(icon, Modifier.lens(follower, i), Motion.color()) { Glyph(it, color = ink) }
+            val name = when (tab) {
+                Tab.Home -> R.string.home
+                Tab.Search -> R.string.search
+                Tab.Diary -> R.string.diary
+                Tab.Library -> R.string.library
             }
+            Choice(stringResource(name)) { on -> Glyph(if (on) filled else icon, color = if (on) tint.onContainer else look.text) }
         }
+        Following(choices, selected.ordinal, 8.dp, 48.dp, Corner.inPanel, { onChoose(Tab.entries[it]) }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(72.dp))
     }
 }
 
@@ -197,21 +198,13 @@ fun TwoTitles(first: String, second: String, secondOn: Boolean, onChoose: (Boole
     }
 }
 
-/** A few joined choices. The selected one is round and tinted, and the selection follows a finger that moves over them. */
+/** A few joined choices. The selected one is round and tinted; it can be moved with a finger, and the others make room for it. */
 @Composable
 fun Segments(names: List<String>, selected: Int, modifier: Modifier = Modifier, onChoose: (Int) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
-    val view = LocalView.current
-    Following(names.size, selected, 4.dp, 40.dp, 20.dp, onChoose, modifier.fillMaxWidth()) { i, follower ->
-        val on = i == follower.nearest
-        val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
-        Press({ if (i != selected) view.choose(); onChoose(i) }, Modifier.weight(1f), Modifier.fillMaxWidth().heightIn(min = 40.dp), 20.dp, joined(i, names.lastIndex, 20.dp, on), selected = i == selected) {
-            // The grey makes room for the selection.
-            Box(Modifier.matchParentSize().drawBehind { drawRect(look.neutral, alpha = 1 - follower.on(i)) })
-            Label(names[i], Type.label.fixed(), Modifier.padding(horizontal = 4.dp), ink)
-        }
-    }
+    val choices = names.map { name -> Choice(name) { on -> Label(name, Type.label.fixed(), Modifier.padding(horizontal = 4.dp), if (on) tint.onContainer else look.text) } }
+    Following(choices, selected, 4.dp, 40.dp, 20.dp, onChoose, modifier.fillMaxWidth().height(48.dp), look.neutral)
 }
 
 /** The same without a selection: a tap is all it takes. */
