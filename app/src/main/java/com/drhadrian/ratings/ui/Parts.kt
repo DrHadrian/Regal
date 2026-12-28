@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -277,6 +279,8 @@ fun NoteField(value: String, onChange: (String) -> Unit, placeholder: String, mo
     val here = remember { FocusRequester() }
     var had by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    val manager = LocalFocusManager.current
+    val keys = LocalSoftwareKeyboardController.current
     if (focus) LaunchedEffect(Unit) { here.requestFocus() }
     BasicTextField(
         value, { if (it.length <= 280) onChange(it.replace('\n', ' ')) },
@@ -286,7 +290,7 @@ fun NoteField(value: String, onChange: (String) -> Unit, placeholder: String, mo
             focused = it.isFocused
         }.semantics { contentDescription = placeholder },
         textStyle = Type.body.copy(color = look.text), singleLine = true, cursorBrush = SolidColor(LocalTint.current.accent),
-        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { keys?.hide(); manager.clearFocus() }),
     ) { field ->
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Soft(Corner.panel)).background(look.neutral).padding(horizontal = 20.dp, vertical = 12.dp), Alignment.CenterStart) {
             if (value.isEmpty()) Label(placeholder, Type.body, color = look.muted)

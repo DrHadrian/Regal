@@ -215,6 +215,7 @@ class ScreenTest {
         screen.onNodeWithContentDescription("A line about it").performImeAction()
         // The card comes down together with the phone's keyboard, which takes real time.
         Thread.sleep(800)
+        shot("rating-card-filled")
         screen.onNodeWithText("Save").performClick()
         screen.waitForIdle()
         assertNull(model.rating)
