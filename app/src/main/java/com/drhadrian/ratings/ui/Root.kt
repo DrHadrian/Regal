@@ -243,16 +243,15 @@ private fun TabPages(model: AppModel) {
     }
     var shown by remember { mutableStateOf(tab) }
     var before by remember { mutableStateOf<Tab?>(null) }
-    val there = remember { Animatable(1f) }
-    val clear = remember { Animatable(1f) }
     if (shown != tab) {
         before = shown
         shown = tab
     }
+    // New ones for every change, so that the page isn't there for a moment before it comes.
+    val there = remember(tab) { Animatable(if (before == null) 1f else 0f) }
+    val clear = remember(tab) { Animatable(if (before == null) 1f else 0f) }
     LaunchedEffect(tab) {
         if (before == null) return@LaunchedEffect
-        there.snapTo(0f)
-        clear.snapTo(0f)
         launch { clear.animateTo(1f, tween(170)) }
         there.animateTo(1f, Motion.move())
         before = null
