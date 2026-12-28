@@ -16,7 +16,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -132,7 +131,7 @@ class ScreenTest {
         Thread.sleep(500)
         screen.waitForIdle()
         val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        val picture = screen.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
+        val picture = screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
         File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -241,8 +240,11 @@ class ScreenTest {
         val model = show()
         screen.runOnIdle { model.open(titles[2]) }
         screen.waitForIdle()
-        halfway("season-menu-opens", 120) { screen.onNodeWithText("Season 2").performClick() }
-        shot("season-menu")
+        screen.onNodeWithText("Season 2").performClick()
+        screen.waitForIdle()
+        Thread.sleep(400)
+        // A menu is a window of its own, so this takes the whole screen.
+        File(File(instrumentation.targetContext.getExternalFilesDir(null), "shots"), "season-menu.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
         screen.onNodeWithText("Season 1").performClick()
         shot("season-one")
         screen.onNodeWithContentDescription("Your score, 7.4. Change it").performClick()
@@ -259,10 +261,11 @@ class ScreenTest {
         val home = screen.onNodeWithContentDescription("Home")
         home.performTouchInput { down(center); moveBy(Offset(30 * density, 0f)); repeat(9) { moveBy(Offset(20 * density, 0f), 30) } }
         shot("follow-bar")
-        assertEquals("nothing is chosen before letting go", Tab.Home, model.tab)
+        assertEquals("the page comes along", Tab.Diary, model.tab)
         home.performTouchInput { up() }
         screen.waitForIdle()
         assertEquals(Tab.Diary, model.tab)
+        halfway("follow-tap", 90) { tap("Home") }
         tap("Library")
         screen.onNodeWithText("All").performTouchInput { swipe(center, center.copy(x = center.x + 100 * density), 400) }
         shot("follow-filter")
@@ -277,7 +280,7 @@ class ScreenTest {
         screen.mainClock.advanceTimeBy(after)
         Thread.sleep(300)
         val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         screen.mainClock.autoAdvance = true
         screen.waitForIdle()
     }

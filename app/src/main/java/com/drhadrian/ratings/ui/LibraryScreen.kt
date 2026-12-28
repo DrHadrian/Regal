@@ -123,7 +123,7 @@ private fun BoxScope.Rated(model: AppModel, grid: Boolean, fits: (Title) -> Bool
 @Composable
 fun ScoreOrCircle(name: String, score: Int?, onRate: () -> Unit) {
     // The circle's area is wider than what is drawn, so it reaches into the margin.
-    AnimatedContent(score, transitionSpec = { fadeIn(Motion.color()) + scaleIn(Motion.press(), 0.6f) togetherWith fadeOut(Motion.color()) using SizeTransform(false) }, contentAlignment = Alignment.CenterEnd) {
+    AnimatedContent(score, transitionSpec = { fadeIn(Motion.color()) + scaleIn(Motion.fast(), 0.6f) togetherWith fadeOut(Motion.color()) using SizeTransform(false) }, contentAlignment = Alignment.CenterEnd) {
         if (it != null) Number(it, Type.large) else Unrated(name, onRate, Modifier.offset(x = 12.dp))
     }
 }
@@ -196,12 +196,12 @@ fun Swiped(word: String, onDone: () -> Unit, modifier: Modifier = Modifier, enab
             var ready = false
             detectHorizontalDragGestures(
                 onDragStart = { way = 0f; ready = false },
-                onDragCancel = { scope.launch { shift.animateTo(0f, Motion.press()) } },
+                onDragCancel = { scope.launch { shift.animateTo(0f, Motion.move()) } },
                 onDragEnd = {
                     val far = enabled && way < -120.dp.toPx()
                     if (way > 60.dp.toPx()) right()
                     if (far) view.confirm()
-                    scope.launch { shift.animateTo(0f, Motion.press()) }
+                    scope.launch { shift.animateTo(0f, Motion.move()) }
                     if (far) done()
                 },
             ) { change, by ->

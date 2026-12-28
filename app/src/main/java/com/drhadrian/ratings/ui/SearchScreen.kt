@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -16,7 +17,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -121,6 +123,7 @@ private fun End(title: Title, model: AppModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Field(model: AppModel, modifier: Modifier) {
     val look = LocalLook.current
@@ -150,7 +153,7 @@ private fun Field(model: AppModel, modifier: Modifier) {
     ) { text ->
         Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(Soft(Corner.panel)).background(look.neutral)) {
             Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).size(24.dp)) {
-                if (slow) CircularProgressIndicator(Modifier.size(24.dp).padding(2.dp), look.muted, 2.dp) else Glyph(R.drawable.ic_search, color = look.muted)
+                if (slow) LoadingIndicator(Modifier.requiredSize(32.dp), LocalTint.current.accent) else Glyph(R.drawable.ic_search, color = look.muted)
             }
             Box(Modifier.align(Alignment.CenterStart).padding(horizontal = 56.dp)) {
                 if (value.text.isEmpty()) Label(stringResource(R.string.search_hint), Type.body, color = look.muted)

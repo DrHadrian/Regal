@@ -14,6 +14,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -34,6 +36,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -132,8 +135,8 @@ fun Press(
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val focused by touch.collectIsFocusedAsState()
-    val corner by animateDpAsState(if (pressed) Corner.pressed else radius, Motion.press())
-    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, Motion.press())
+    val corner by animateDpAsState(if (pressed) Corner.pressed else radius, Motion.fast())
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, Motion.fast())
     val form = if (shape != null) shape(if (pressed) Corner.pressed else null).moving() else Soft(corner)
     val ground by animateColorAsState(color, Motion.color())
     Box(
@@ -143,28 +146,32 @@ fun Press(
         },
         Alignment.Center,
     ) {
-        Box(size.graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, radius).clip(form).background(ground), Alignment.Center, content = content)
+        Box(size.graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, radius).clip(form).background(ground).grain(touch), Alignment.Center, content = content)
     }
 }
 
 /** The same form, but each corner takes its time. */
 @Composable
 private fun Soft.moving(): Soft {
-    val a by animateDpAsState(topStart, Motion.press())
-    val b by animateDpAsState(topEnd, Motion.press())
-    val c by animateDpAsState(bottomEnd, Motion.press())
-    val d by animateDpAsState(bottomStart, Motion.press())
+    val a by animateDpAsState(topStart, Motion.fast())
+    val b by animateDpAsState(topEnd, Motion.fast())
+    val c by animateDpAsState(bottomEnd, Motion.fast())
+    val d by animateDpAsState(bottomStart, Motion.fast())
     return Soft(a, b, c, d)
 }
 
+/** Android's own answer to a touch: a wave of light with a fine grain, from where the finger is. It stays inside the shape it is put on. */
+@Composable
+fun Modifier.grain(touch: InteractionSource, color: Color = LocalLook.current.text): Modifier = indication(touch, ripple(color = color))
+
 /** A tile under the finger only gets a little smaller. */
 @Composable
-fun Modifier.pressCard(onClick: () -> Unit): Modifier {
+fun Modifier.pressCard(radius: Dp = Corner.panel, onClick: () -> Unit): Modifier {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val focused by touch.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, Motion.pressCard())
-    return graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, Corner.panel).clickable(touch, null, role = Role.Button, onClick = onClick)
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, Motion.fast())
+    return graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, radius).clip(Soft(radius)).clickable(touch, ripple(color = LocalLook.current.text), role = Role.Button, onClick = onClick)
 }
 
 /** A row under the finger moves aside and fades. */
@@ -173,9 +180,9 @@ fun Modifier.pressRow(onClick: () -> Unit): Modifier {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val focused by touch.collectIsFocusedAsState()
-    val shift by animateDpAsState(if (pressed) 6.dp else 0.dp, Motion.press())
+    val shift by animateDpAsState(if (pressed) 6.dp else 0.dp, Motion.fast())
     val fade by animateFloatAsState(if (pressed) 0.7f else 1f, Motion.color())
-    return clickable(touch, null, role = Role.Button, onClick = onClick).graphicsLayer { translationX = shift.toPx(); alpha = fade }.ring(focused, Corner.pressed)
+    return clickable(touch, ripple(color = LocalLook.current.text), role = Role.Button, onClick = onClick).graphicsLayer { translationX = shift.toPx(); alpha = fade }.ring(focused, Corner.pressed)
 }
 
 /** A tinted button with a word. */

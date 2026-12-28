@@ -8,9 +8,9 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -29,22 +29,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Material's patterns for going from one thing to the next. With animations turned off on the phone, everything jumps. */
+/** Material's patterns for going from one thing to the next. What moves has the springs of [Motion]; one text always fades out before the next comes. */
 object Moves {
-    /** Material's "emphasized" curve, close enough as one piece. */
-    private val emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    const val GROW = 450
+    fun <T> grow(): FiniteAnimationSpec<T> = Motion.move()
+    private fun <T> gone(): FiniteAnimationSpec<T> = tween(70, easing = LinearEasing)
+    private fun <T> there(): FiniteAnimationSpec<T> = tween(150, 50, LinearOutSlowInEasing)
 
-    fun <T> grow(): TweenSpec<T> = tween(GROW, easing = emphasized)
+    /** Fade through: between things that have nothing to do with each other. */
+    fun through(): ContentTransform = fadeIn(there()) + scaleIn(Motion.move(), 0.92f) togetherWith fadeOut(gone())
 
-    /** Fade through: between things that have nothing to do with each other, like the entries of the bar. */
-    fun through(): ContentTransform = fadeIn(tween(210, 90)) + scaleIn(tween(300, 90, emphasized), 0.94f) togetherWith fadeOut(tween(90, easing = LinearEasing))
-
-    /** Shared axis: between neighbours, like two months, or deeper and back. */
+    /** Shared axis: between neighbours, like the entries of the bar or two months, or deeper and back. */
     fun beside(forward: Boolean): ContentTransform {
-        // About 30 dp on a phone.
-        val way = { width: Int -> width / 14 * if (forward) 1 else -1 }
-        return slideInHorizontally(tween(300, easing = emphasized)) { way(it) } + fadeIn(tween(210, 90)) togetherWith slideOutHorizontally(tween(300, easing = emphasized)) { -way(it) } + fadeOut(tween(90, easing = LinearEasing))
+        // About 40 dp on a phone.
+        val way = { width: Int -> width / 10 * if (forward) 1 else -1 }
+        return slideInHorizontally(Motion.move()) { way(it) } + fadeIn(there()) togetherWith slideOutHorizontally(Motion.move()) { -way(it) } + fadeOut(gone())
     }
 
     /** The page grows out of the picture that was pressed, and goes back into it. Only one of the two is ever half clear, so their texts don't mix. */
@@ -52,7 +50,7 @@ object Moves {
 
     /** A number that went up comes from below. */
     fun roll(up: Boolean): ContentTransform =
-        slideInVertically(tween(300, easing = emphasized)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(210, 60)) togetherWith slideOutVertically(tween(300, easing = emphasized)) { if (up) -it / 2 else it / 2 } + fadeOut(tween(120))
+        slideInVertically(Motion.fast()) { if (up) it / 2 else -it / 2 } + fadeIn(there()) togetherWith slideOutVertically(Motion.move()) { if (up) -it / 2 else it / 2 } + fadeOut(gone())
 }
 
 /** Where pictures travel from page to page. */

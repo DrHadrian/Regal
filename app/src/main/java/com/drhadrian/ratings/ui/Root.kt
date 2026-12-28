@@ -86,7 +86,7 @@ fun Root(model: AppModel) {
                         LaunchedEffect(model.tab, page, model.showsLater) { hidden = false }
                         Box(Modifier.fillMaxSize().behind(content, look.page).nestedScroll(watching(model) { hidden = it })) {
                             Pages(model)
-                            AnimatedVisibility(add, Modifier.matchParentSize(), scaleIn(Motion.press(), 0.4f, AT_BUTTON) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.4f, AT_BUTTON) + fadeOut(Motion.color())) {
+                            AnimatedVisibility(add, Modifier.matchParentSize(), scaleIn(Motion.fast(), 0.4f, AT_BUTTON) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.4f, AT_BUTTON) + fadeOut(Motion.color())) {
                                 Box(Modifier.fillMaxSize()) { AddButton(hidden, model.message != null) { model.add() } }
                             }
                         }
@@ -175,7 +175,7 @@ private fun Pages(model: AppModel) {
             model.back()
         } catch (e: CancellationException) {
             scope.launch {
-                back.animateTo(0f, Motion.press())
+                back.animateTo(0f, Motion.move())
                 state.snapTo(place)
                 pulled = null
             }
@@ -193,7 +193,7 @@ private fun Pages(model: AppModel) {
                 val deeper = targetState.depth > initialState.depth
                 val change = when {
                     pulled != null -> EnterTransition.None togetherWith fadeOut(tween(200))
-                    initialState.depth == 0 && targetState.depth == 0 || initialState.tab != targetState.tab -> Moves.through()
+                    initialState.tab != targetState.tab -> Moves.beside(targetState.tab > initialState.tab)
                     ((if (deeper) targetState else initialState).page as? Page.Of)?.from != null -> Moves.growOut(deeper)
                     else -> Moves.beside(deeper)
                 }

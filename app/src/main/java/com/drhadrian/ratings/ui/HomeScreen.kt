@@ -40,6 +40,7 @@ import com.drhadrian.ratings.Title
 import com.drhadrian.ratings.Watching
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(model: AppModel) {
@@ -94,7 +95,8 @@ private fun Rising(turn: Int, content: @Composable () -> Unit) {
     var done by rememberSaveable { mutableStateOf(false) }
     val rise = remember { Animatable(if (done) 0f else 28f) }
     LaunchedEffect(Unit) {
-        rise.animateTo(0f, Motion.rise(turn * 60))
+        delay(turn * 60L)
+        rise.animateTo(0f, Motion.move())
         done = true
     }
     Box(Modifier.graphicsLayer { translationY = rise.value.dp.toPx() }) { content() }

@@ -111,9 +111,9 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind, shift: Animatable<Float
     val open = now != null
     LaunchedEffect(open) {
         if (open) {
-            shift.animateTo(0f, Motion.cardIn())
+            shift.animateTo(0f, Motion.move())
         } else {
-            shift.animateTo(CLOSED, Motion.cardOut())
+            shift.animateTo(CLOSED, Motion.move())
             last = null
         }
     }
@@ -149,7 +149,7 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind, shift: Animatable<Float
                     var ready = false
                     val back = {
                         dragged = false
-                        scope.launch { shift.animateTo(0f, Motion.cardIn()) }
+                        scope.launch { shift.animateTo(0f, Motion.move()) }
                         Unit
                     }
                     detectVerticalDragGestures(
@@ -260,8 +260,8 @@ private fun BoxScope.Hint(rating: Rating, dragged: Boolean, shift: () -> Float) 
         rating.sort == Sort.Again -> R.string.another
         else -> null
     }
-    val alpha by animateFloatAsState(if (dragged) 1f else 0.65f, Motion.hint())
-    Crossfade(text, Modifier.align(Alignment.TopCenter).padding(top = 22.dp).alpha(alpha), Motion.hint()) { if (it != null) Label(stringResource(it), Type.hintRegular) }
+    val alpha by animateFloatAsState(if (dragged) 1f else 0.65f, Motion.quiet())
+    Crossfade(text, Modifier.align(Alignment.TopCenter).padding(top = 22.dp).alpha(alpha), Motion.quiet()) { if (it != null) Label(stringResource(it), Type.hintRegular) }
 }
 
 @Composable
@@ -284,8 +284,8 @@ private fun HeroNumber(value: Int, onChange: (Int) -> Unit, modifier: Modifier) 
     val jump = remember { Animatable(1f) }
     LaunchedEffect(value) {
         if (before != value && typing == null) {
-            jump.animateTo(1.05f, Motion.value())
-            jump.animateTo(1f, Motion.value())
+            jump.animateTo(1.05f, Motion.fast())
+            jump.animateTo(1f, Motion.fast())
         }
         before = value
     }

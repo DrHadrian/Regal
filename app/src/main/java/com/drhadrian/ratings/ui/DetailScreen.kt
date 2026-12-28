@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -162,7 +163,7 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int
         }
         // Material's menus open from the corner of their button.
         AnimatedVisibility(
-            menu, Modifier.align(Alignment.TopEnd).padding(top = top + 56.dp, end = 16.dp), scaleIn(Motion.press(), 0.8f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
+            menu, Modifier.align(Alignment.TopEnd).padding(top = top + 56.dp, end = 16.dp), scaleIn(Motion.fast(), 0.8f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
         ) { Menu(model, title, part, upNext, behind, Modifier, { writing = true }) { menu = false } }
     }
 }
@@ -173,9 +174,9 @@ fun Round(icon: Int, label: String, behind: Behind, modifier: Modifier, onClick:
     val look = LocalLook.current
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
-    val corner by animateDpAsState(if (pressed) Corner.pressed else Corner.inPanel, Motion.press())
-    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, Motion.press())
-    Box(modifier.size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }.glass(behind, look.panel, Soft(corner)).clickable(touch, null, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) { Glyph(icon) }
+    val corner by animateDpAsState(if (pressed) Corner.pressed else Corner.inPanel, Motion.fast())
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, Motion.fast())
+    Box(modifier.size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }.glass(behind, look.panel, Soft(corner)).clickable(touch, ripple(color = look.text), role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) { Glyph(icon) }
 }
 
 @Composable
@@ -186,9 +187,8 @@ private fun Menu(model: AppModel, title: Title, part: Part?, upNext: Part?, behi
     Column(modifier.dropShadow(Soft(Corner.panel), shadow).width(232.dp).glass(behind, look.panel, Soft(Corner.panel)).padding(vertical = 8.dp)) {
         val entry = @Composable { icon: Int, text: Int, action: () -> Unit ->
             val touch = remember { MutableInteractionSource() }
-            val pressed by touch.collectIsPressedAsState()
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).background(if (pressed) look.neutral else Color.Transparent).clickable(touch, null, role = Role.Button) { onClose(); action() }.padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(touch, ripple(color = look.text), role = Role.Button) { onClose(); action() }.padding(horizontal = 16.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 Glyph(icon)
@@ -353,7 +353,7 @@ private fun SeasonMenu(open: Boolean, seasons: List<Int>, season: Int, onClose: 
     state.targetState = open
     if (state.isIdle && !state.currentState && !open) return
     Popup(Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) { AnimatedVisibility(
-        state, Modifier.padding(24.dp).offset(x = 24.dp, y = (-24).dp), scaleIn(Motion.press(), 0.7f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
+        state, Modifier.padding(24.dp).offset(x = 24.dp, y = (-24).dp), scaleIn(Motion.fast(), 0.7f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
     ) {
         Column(Modifier.dropShadow(Soft(Corner.panel), shadow).background(look.raised, Soft(Corner.panel)).hairline(Soft(Corner.panel), look.hairline).width(168.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
             seasons.forEach { Press({ onChoose(it) }, Modifier.fillMaxWidth(), Modifier.fillMaxWidth().heightIn(min = 48.dp), color = if (it == season) tint.container else Color.Transparent, selected = it == season) { Label(seasonName(it), Type.bodyMedium, color = if (it == season) tint.onContainer else look.text) } }

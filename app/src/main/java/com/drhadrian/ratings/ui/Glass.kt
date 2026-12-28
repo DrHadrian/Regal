@@ -1,5 +1,6 @@
 package com.drhadrian.ratings.ui
 
+import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.RenderEffect
@@ -18,10 +19,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -30,11 +36,13 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.random.Random
 
 /** What lies behind a pane of glass, and where. */
 @Stable
@@ -66,6 +74,7 @@ fun Modifier.behind(behind: Behind, page: Color): Modifier = this
 fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, moved: () -> Unit = {}, glow: DrawScope.() -> Unit = {}): Modifier {
     val pane = rememberGraphicsLayer()
     val density = LocalDensity.current
+    val dark = LocalLook.current.dark
     val effect = remember(frost, density) { with(density) { frostEffect(frost.blur.toPx(), frost.saturation, frost.brightness).asComposeRenderEffect() } }
     var here by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     return this
@@ -81,6 +90,8 @@ fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = Loc
             drawLayer(pane)
             drawRect(frost.fill)
             glow()
+            // Real frosted glass is never quite even. This also keeps the soft light from showing steps.
+            drawRect(GRAIN, alpha = if (dark) 0.05f else 0.06f, blendMode = BlendMode.Overlay)
         }
         .hairline(shape, line)
 }
@@ -89,6 +100,15 @@ fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = Loc
 fun Modifier.hairline(shape: Shape, color: Color, width: Dp = 1.dp): Modifier = if (color == Color.Unspecified) this else drawBehind {
     // Half of the line lies outside and is cut off by the shape.
     drawOutline(shape.createOutline(size, layoutDirection, this), color, style = Stroke(width.toPx() * 2))
+}
+
+/** A fine, even noise, always the same. */
+private val GRAIN: Brush by lazy {
+    val side = 128
+    val random = Random(7)
+    val pixels = IntArray(side * side) { if (random.nextBoolean()) White.toArgb() else Black.toArgb() }
+    val noise = Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888)
+    ShaderBrush(ImageShader(noise.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
 
 private fun frostEffect(sigma: Float, saturation: Float, brightness: Float): RenderEffect {

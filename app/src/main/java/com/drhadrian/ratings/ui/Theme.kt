@@ -1,9 +1,8 @@
 package com.drhadrian.ratings.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.TweenSpec
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -188,22 +187,25 @@ data class Soft(val topStart: Dp, val topEnd: Dp = topStart, val bottomEnd: Dp =
     }
 }
 
-/** How things move: they overshoot once and settle. Fades never overshoot. With animations turned off, everything jumps. */
+/**
+ * How things move: the springs of Material 3 Expressive, with the numbers of its motion scheme.
+ * What moves or changes its size may overshoot a little; colours and fades never do. With animations turned off, everything jumps.
+ */
 object Motion {
-    private val bounce = CubicBezierEasing(0.3f, 1.7f, 0.5f, 1f)
-    private val sheetIn = CubicBezierEasing(0.2f, 1.2f, 0.4f, 1f)
-    private val leave = CubicBezierEasing(0.42f, 0f, 1f, 1f)
-    private val fade = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+    /** Small things under the finger. */
+    fun <T> fast(): SpringSpec<T> = spring(0.6f, 800f)
 
-    fun <T> press(): TweenSpec<T> = tween(350, easing = bounce)
-    fun <T> pressCard(): TweenSpec<T> = tween(400, easing = bounce)
-    fun <T> color(): TweenSpec<T> = tween(200, easing = fade)
-    fun <T> hint(): TweenSpec<T> = tween(250, easing = fade)
-    fun <T> value(): TweenSpec<T> = tween(300, easing = bounce)
-    fun <T> cardIn(): TweenSpec<T> = tween(450, easing = sheetIn)
-    fun <T> cardOut(): TweenSpec<T> = tween(300, easing = leave)
-    fun <T> rise(delay: Int = 0): TweenSpec<T> = tween(550, delay, bounce)
-    fun <T> corner(): TweenSpec<T> = tween(300, easing = fade)
+    /** Everything that moves across a part of the screen. */
+    fun <T> move(): SpringSpec<T> = spring(0.8f, 380f)
+
+    /** Whole pages and cards. */
+    fun <T> slow(): SpringSpec<T> = spring(0.8f, 200f)
+
+    /** Colours and fades. */
+    fun <T> color(): SpringSpec<T> = spring(1f, 1600f)
+
+    /** Fades that shouldn't be noticed. */
+    fun <T> quiet(): SpringSpec<T> = spring(1f, 800f)
 }
 
 /** The phone's own colours are left out on purpose: the tint comes from the pictures. Material's roles are only filled for its date picker. */

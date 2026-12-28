@@ -121,7 +121,7 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
 @Composable
 private fun PartLine(model: AppModel, title: Title, part: Part?, entry: Entry) {
     if (part == null) return
-    Row(Modifier.clickable(remember { MutableInteractionSource() }, null) { model.rate(title, part, entry) }.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Row(Modifier.pressRow { model.rate(title, part, entry) }.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Label(nameOf(part), Type.body, Modifier.weight(1f))
         val score = entry.score
         if (score != null) Number(score, Type.medium) else Glyph(R.drawable.ic_unrated, color = LocalLook.current.muted)
@@ -141,7 +141,7 @@ fun DiaryRow(
     var open by rememberSaveable { mutableStateOf(false) }
     val noted = note.isNotBlank()
     val space: Dp = if (noted) 12.dp else 14.dp
-    val turn by animateFloatAsState(if (open) 180f else 0f, Motion.press())
+    val turn by animateFloatAsState(if (open) 180f else 0f, Motion.fast())
     val state = stringResource(if (open) R.string.open else R.string.closed)
     Row(Modifier.pressRow { if (group) open = !open else onClick() }.then(if (group) Modifier.semantics { stateDescription = state } else Modifier).fillMaxWidth().padding(start = 16.dp)) {
         if (showDate) {
@@ -155,7 +155,7 @@ fun DiaryRow(
             Box(Modifier.width(12.dp))
         }
         Picture(picture, name, Modifier.padding(top = if (noted) 12.dp else 8.dp).shared(shared, Corner.inPanel).size(56.dp), Corner.inPanel)
-        Column(Modifier.padding(start = 16.dp).weight(1f).heightIn(min = if (noted) 88.dp else 72.dp).divided().animateContentSize(Motion.press()).padding(end = 16.dp, top = space, bottom = space)) {
+        Column(Modifier.padding(start = 16.dp).weight(1f).heightIn(min = if (noted) 88.dp else 72.dp).divided().animateContentSize(Motion.move()).padding(end = 16.dp, top = space, bottom = space)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Label(name, Type.bodyMedium)

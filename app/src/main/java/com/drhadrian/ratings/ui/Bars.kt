@@ -66,7 +66,7 @@ fun BoxScope.NavigationBar(behind: Behind, selected: Tab, joined: Boolean, onCho
     val look = LocalLook.current
     val tint = LocalTint.current
     val view = LocalView.current
-    val corner by animateDpAsState(if (joined) Corner.joined else 0.dp, Motion.corner())
+    val corner by animateDpAsState(if (joined) Corner.joined else 0.dp, Motion.fast())
     val line = look.hairline
     Box(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(behind, look.bar, Soft(corner, corner, 0.dp, 0.dp), Color.Unspecified)
@@ -94,7 +94,7 @@ fun BoxScope.NavigationBar(behind: Behind, selected: Tab, joined: Boolean, onCho
 fun BoxScope.AddButton(hidden: Boolean, raised: Boolean, onClick: () -> Unit) {
     val tint = LocalTint.current
     val edge = LocalEdge.current
-    val shift by animateDpAsState(if (hidden) 160.dp + edge.bottom else if (raised) (-60).dp else 0.dp, Motion.press())
+    val shift by animateDpAsState(if (hidden) 160.dp + edge.bottom else if (raised) (-60).dp else 0.dp, Motion.fast())
     val shadow = Black.copy(alpha = 0.18f)
     Press(
         onClick, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp + edge.bottom).offset { IntOffset(0, shift.roundToPx()) }.dropShadow(Soft(Corner.panel), Shadow(16.dp, shadow, offset = DpOffset(0.dp, 4.dp))),
@@ -121,7 +121,7 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
     LaunchedEffect(now.id, here) {
         if (here) {
             launch { clear.animateTo(1f, Motion.color()) }
-            rise.animateTo(0f, Motion.rise())
+            rise.animateTo(0f, Motion.move())
         } else {
             launch { rise.animateTo(28f, Motion.color()) }
             clear.animateTo(0f, Motion.color())
