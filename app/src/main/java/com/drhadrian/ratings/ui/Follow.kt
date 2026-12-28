@@ -1,22 +1,26 @@
 package com.drhadrian.ratings.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,129 +29,189 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import kotlin.math.abs
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.exp
-import kotlin.math.sign
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The selection has two edges that move on their own, like a drop that sticks to its place: the one in front goes first, the other one is pulled after it.
- * Places are counted in entries, so an untouched selection of the second one reaches from 1 to 2.
+ * Where the selection lies, counted in entries: 1 to 2 is the second one.
+ * While a finger holds it, it goes exactly where the finger goes. Otherwise it settles on an entry.
  */
 @Stable
-class Follower internal constructor(start: Int, private val count: Int) {
-    internal val left = Animatable(start.toFloat(), Float.VectorConverter, 0.001f)
-    internal val right = Animatable(start + 1f, Float.VectorConverter, 0.001f)
+internal class Selection(start: Int, private val count: Int) {
+    var left by mutableFloatStateOf(start.toFloat())
+        private set
+    var right by mutableFloatStateOf(start + 1f)
+        private set
+    private var settling: Job? = null
 
-    /** The one the selection sticks to. */
-    var nearest by mutableIntStateOf(start)
-        internal set
-
-    /** How far it is stretched beyond its size. */
-    internal val stretch: Float get() = (right.value - left.value - 1).coerceIn(0f, 1f)
-
-    /** How much of [index] the selection covers, from 0 to 1. */
-    fun on(index: Int): Float = (minOf(right.value, index + 1f) - maxOf(left.value, index.toFloat())).coerceIn(0f, 1f)
-
-    internal suspend fun move(toLeft: Float, toRight: Float) = coroutineScope {
-        val forward = toLeft + toRight > left.value + right.value
-        launch { left.animateTo(toLeft.coerceIn(0f, count - 1f), if (forward) TRAILING else LEADING) }
-        launch { right.animateTo(toRight.coerceIn(1f, count.toFloat()), if (forward) LEADING else TRAILING) }
+    /** A finger moves it. Over an entry it holds on a little, and between two it goes faster, but it never leaves the finger. */
+    fun hold(at: Float) {
+        settling?.cancel()
+        val last = count - 1f
+        val place = when {
+            at < 0 -> -EDGE * (1 - exp(at * 4))
+            at > last -> last + EDGE * (1 - exp((last - at) * 4))
+            else -> floor(at) + (at - floor(at)).let { it - HOLDS * sin(2 * PI.toFloat() * it) / (2 * PI.toFloat()) }
+        }
+        left = place
+        right = place + 1
     }
 
-    internal suspend fun rest(at: Int) = move(at.toFloat(), at + 1f)
-
-    /** A finger at [finger] pulls it: less and less, the further it goes, and the edge behind hardly moves. */
-    internal suspend fun pull(finger: Float) {
-        val away = finger - nearest - 0.5f
-        val by = sign(away) * 0.42f * (1 - exp(-2.4f * abs(away)))
-        if (by > 0) move(nearest + by * 0.2f, nearest + 1 + by) else move(nearest + by, nearest + 1 + by * 0.2f)
+    /** It goes to an entry by itself. The edge in front is a little earlier than the one behind. */
+    fun settle(on: Int, scope: CoroutineScope) {
+        settling?.cancel()
+        val forward = on > left
+        settling = scope.launch {
+            launch { animate(left, on.toFloat(), 0f, if (forward) BEHIND else FRONT) { value, _ -> left = value } }
+            launch { animate(right, on + 1f, 0f, if (forward) FRONT else BEHIND) { value, _ -> right = value } }
+        }
     }
 
     private companion object {
-        val LEADING = spring(0.85f, 900f, 0.001f)
-        val TRAILING = spring(0.9f, 300f, 0.001f)
+        const val HOLDS = 0.6f
+        const val EDGE = 0.05f
+        val FRONT = spring(0.9f, 700f, 0.0005f)
+        val BEHIND = spring(0.95f, 480f, 0.0005f)
     }
 }
 
-/** How far beyond the middle between two entries a finger goes before the selection lets go of its place. */
-private const val STICKS = 0.62f
+/** One of several equal choices. */
+internal class Choice(val name: String, val content: @Composable BoxScope.(selected: Boolean) -> Unit)
 
 /**
- * A row of equal choices with one selection that glues itself from one to the next.
- * A finger that moves over the row pulls the selection along, and what it lands on is chosen at once. Tapping works as always.
- * @param radius the corner of the selection, [height] how high it is.
+ * A row of equal choices in which the selected one itself moves.
+ *
+ * As in Apple's controls, it can be taken along with the finger, and what it covers changes its colour exactly as far as it is covered.
+ * As in Material's connected buttons, the others are parts of the same row: with a [ground] they make room for it and close up behind it.
+ * What it is moved to is chosen at once. Nothing else lights up under the finger, because the selection is the answer to the touch.
  */
 @Composable
-fun Following(count: Int, selected: Int, gap: Dp, height: Dp, radius: Dp, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, item: @Composable RowScope.(Int, Follower) -> Unit) {
+internal fun Following(choices: List<Choice>, selected: Int, gap: Dp, height: Dp, radius: Dp, onChoose: (Int) -> Unit, modifier: Modifier = Modifier, ground: Color = Color.Unspecified) {
     val tint = LocalTint.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val follower = remember { Follower(selected, count) }
+    val count = choices.size
+    val selection = remember(count) { Selection(selected, count) }
     var held by remember { mutableStateOf(false) }
     val choose by rememberUpdatedState(onChoose)
-    LaunchedEffect(selected, held) {
-        if (!held) {
-            follower.nearest = selected
-            follower.rest(selected)
-        }
+    val now by rememberUpdatedState(selected)
+    LaunchedEffect(selected, held) { if (!held) selection.settle(selected, scope) }
+    // Like every button of Material, it is a little squarer while it is held.
+    val corner by animateDpAsState(if (held) radius * 0.7f else radius, Motion.move())
+
+    fun DrawScope.pill(): Pair<Float, Outline> {
+        val space = gap.toPx()
+        val step = (size.width + space) / count
+        val from = selection.left * step
+        return from to Soft(corner).createOutline(Size((selection.right * step - space - from).coerceAtLeast(0f), height.toPx()), layoutDirection, this)
     }
+
     Box(
         modifier.pointerInput(count) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
-                held = true
-                var pulling: Job? = null
-                val move = { x: Float ->
-                    val finger = (x / size.width * count).coerceIn(0f, count.toFloat())
-                    if (abs(finger - follower.nearest - 0.5f) > STICKS) {
-                        follower.nearest = finger.toInt().coerceIn(0, count - 1)
+                val entry = { x: Float -> x / size.width * count - 0.5f }
+                var finger = entry(start.position.x)
+                var under = now
+                // Taken where it lies, it keeps its distance to the finger. Taken from elsewhere, it comes to the finger first.
+                val distance = Animatable(finger - selection.left)
+                val move = {
+                    selection.hold(finger - distance.value)
+                    val on = selection.left.roundToInt().coerceIn(0, count - 1)
+                    if (on != under) {
+                        under = on
                         view.choose()
-                        choose(follower.nearest)
+                        choose(on)
                     }
-                    pulling?.cancel()
-                    pulling = scope.launch { follower.pull(finger) }
                 }
-                move(start.position.x)
+                held = true
+                val coming = if (entry(down.position.x) in selection.left - 0.5f..selection.left + 0.5f) null else scope.launch { distance.animateTo(0f, spring(1f, 900f, 0.001f)) { move() } }
                 horizontalDrag(start.id) {
                     it.consume()
-                    move(it.position.x)
+                    finger = entry(it.position.x)
+                    move()
                 }
-                pulling?.cancel()
+                coming?.cancel()
                 held = false
             }
         },
-        Alignment.CenterStart,
+        Alignment.Center,
     ) {
-        Box(
+        Row(
             Modifier.matchParentSize().drawBehind {
-                val space = gap.toPx()
-                val step = (size.width + space) / count
-                val from = follower.left.value * step
-                val to = follower.right.value * step - space
-                // Stretched, it gets a little thinner and its corners a little squarer, as if there was only so much of it.
-                val tall = height.toPx() * (1 - 0.14f * follower.stretch)
-                val corner = radius * (1 - 0.35f * follower.stretch)
-                translate(from, (size.height - tall) / 2) { drawOutline(Soft(corner).createOutline(Size(to - from, tall), layoutDirection, this), tint.container) }
+                val (from, pill) = pill()
+                val top = (size.height - height.toPx()) / 2
+                if (ground != Color.Unspecified) ground(count, gap.toPx(), height.toPx(), radius, from, from + pill.bounds.width, top, ground)
+                translate(from, top) { drawOutline(pill, tint.container) }
             },
-        )
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap), Alignment.CenterVertically) { repeat(count) { item(it, follower) } }
+            Arrangement.spacedBy(gap), Alignment.CenterVertically,
+        ) {
+            choices.forEachIndexed { i, choice ->
+                val touch = remember { MutableInteractionSource() }
+                val focused by touch.collectIsFocusedAsState()
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clickable(touch, null, role = Role.Tab) { if (i != selected) view.choose(); onChoose(i) }
+                        .semantics { contentDescription = choice.name; this.selected = i == selected }.ring(focused, radius),
+                    Alignment.Center,
+                ) { with(choice) { content(false) } }
+            }
+        }
+        // The same row in the colours of the selection, to be seen only where the selection is.
+        Row(
+            Modifier.matchParentSize().clearAndSetSemantics { }.drawWithContent {
+                val (from, pill) = pill()
+                val path = Path().apply { addOutline(pill); translate(Offset(from, (size.height - height.toPx()) / 2)) }
+                clipPath(path) { this@drawWithContent.drawContent() }
+            },
+            Arrangement.spacedBy(gap), Alignment.CenterVertically,
+        ) { choices.forEach { Box(Modifier.weight(1f), Alignment.Center) { with(it) { content(true) } } } }
     }
 }
 
-/** What lies under the selection comes a little closer, like under a lens. */
-fun Modifier.lens(follower: Follower, index: Int): Modifier = graphicsLayer {
-    val by = 1 + 0.08f * follower.on(index)
-    scaleX = by
-    scaleY = by
+/** The choices that aren't selected. Each one ends [space] before the selection, wherever that is. */
+private fun DrawScope.ground(count: Int, space: Float, height: Float, radius: Dp, from: Float, to: Float, top: Float, color: Color) {
+    val step = (size.width + space) / count
+    for (i in 0 until count) {
+        val start = i * step
+        val end = start + step - space
+        // What is left of it before and behind the selection.
+        for ((a, b) in listOf(start to minOf(end, from - space), maxOf(start, to + space) to end)) {
+            val whole = Rect(a, 0f, b, height)
+            if (whole.width <= 0.5f) continue
+            val left = if (i == 0 && a == start) radius else Corner.joined
+            val right = if (i == count - 1 && b == end) radius else Corner.joined
+            val shape = Soft(left, right, right, left).createOutline(whole.size, layoutDirection, this)
+            // The last bit doesn't end as a line.
+            translate(a, top) { drawOutline(shape, color, (whole.width / 10.dp.toPx()).coerceAtMost(1f)) }
+            if (from >= end || to <= start) break
+        }
+    }
 }

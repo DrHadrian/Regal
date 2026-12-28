@@ -267,7 +267,10 @@ class ScreenTest {
         assertEquals(Tab.Diary, model.tab)
         halfway("follow-tap", 90) { tap("Home") }
         tap("Library")
-        screen.onNodeWithText("All").performTouchInput { swipe(center, center.copy(x = center.x + 100 * density), 400) }
+        val all = screen.onNodeWithContentDescription("All")
+        all.performTouchInput { down(center); moveBy(Offset(16 * density, 0f)); moveBy(Offset(40 * density, 0f), 60) }
+        shot("follow-filter-between")
+        all.performTouchInput { moveBy(Offset(50 * density, 0f), 60); up() }
         shot("follow-filter")
         screen.onNodeWithText("Low Tide Radio").assertExists()
         assertEquals(0, screen.onAllNodesWithText("North of Quiet").fetchSemanticsNodes().size)
