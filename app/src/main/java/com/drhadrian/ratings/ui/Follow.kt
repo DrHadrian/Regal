@@ -90,8 +90,8 @@ internal class Selection(start: Int, private val count: Int) {
         settling?.cancel()
         val forward = on > left
         settling = scope.launch {
-            launch { animate(left, on.toFloat(), 0f, if (forward) BEHIND else FRONT) { value, _ -> left = value } }
-            launch { animate(right, on + 1f, 0f, if (forward) FRONT else BEHIND) { value, _ -> right = value } }
+            launch { animate(left, on.toFloat(), 0f, if (forward) BEHIND else FRONT) { value, _ -> left = value.coerceAtLeast(-EDGE) } }
+            launch { animate(right, on + 1f, 0f, if (forward) FRONT else BEHIND) { value, _ -> right = value.coerceAtMost(count + EDGE) } }
         }
     }
 
