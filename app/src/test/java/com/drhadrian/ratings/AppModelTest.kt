@@ -230,6 +230,9 @@ class AppModelTest {
         assertEquals(listOf("no"), source.asked)
         assertEquals(listOf("n"), model.fresh.map { it.id })
         assertFalse(model.searching)
+        model.wish(model.fresh.single())
+        assertEquals("a kept title stays in its place", listOf("n") to listOf("f"), model.fresh.map { it.id } to model.mine.map { it.id })
+        model.wish(model.fresh.single())
         source.problem = Problem.Busy
         model.search("nor")
         advanceUntilIdle()

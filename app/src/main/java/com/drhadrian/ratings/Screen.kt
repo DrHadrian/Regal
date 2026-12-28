@@ -94,7 +94,7 @@ class Wikipedia(private val web: Web, private val base: String, private val paus
             val said = FILM.matchEntire(page.description.orEmpty()) ?: return@mapNotNull null
             Title(
                 "$prefix${page.id}", Kind.Film, BRACKETS.replace(page.title, ""), said.groupValues[2].trim(), said.groupValues[1].toInt(),
-                about = page.extract.substringBefore('\n').trim(), picture = page.thumbnail?.source,
+                about = page.extract.substringBefore('\n').replace(SPACES, " ").trim(), picture = page.thumbnail?.source?.substringBefore("?utm"),
             )
         }
     }
@@ -105,6 +105,7 @@ class Wikipedia(private val web: Web, private val base: String, private val paus
     private companion object {
         /** "1999 film by the Wachowskis", "2019 South Korean film directed by Bong Joon-ho", "1995 film". */
         val FILM = Regex("""(\d{4}) (?:[^,;]*\s)?film(?: (?:directed )?by (.+))?""")
+        val SPACES = Regex("""\s+""")
         val BRACKETS = Regex("""\s\([^)]*film\)$""")
     }
 

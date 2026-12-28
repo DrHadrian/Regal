@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -140,8 +141,9 @@ private fun Field(model: AppModel, modifier: Modifier) {
         }
     }
     val label = stringResource(R.string.search_label)
+    var focused by remember { mutableStateOf(false) }
     BasicTextField(
-        value, { value = it; model.search(it.text) }, modifier.focusRequester(here).semantics { contentDescription = label }, textStyle = Type.body.copy(color = look.text), singleLine = true,
+        value, { value = it; model.search(it.text) }, modifier.ring(focused, 28.dp).focusRequester(here).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label }, textStyle = Type.body.copy(color = look.text), singleLine = true,
         cursorBrush = SolidColor(LocalTint.current.accent), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
     ) { text ->
         Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(Soft(Corner.panel)).background(look.neutral)) {

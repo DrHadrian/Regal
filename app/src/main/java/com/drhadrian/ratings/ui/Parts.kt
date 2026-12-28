@@ -99,7 +99,7 @@ fun Glyph(@DrawableRes icon: Int, modifier: Modifier = Modifier, color: Color = 
 
 /** The ring that shows where the keyboard is, just outside of [radius]. */
 @Composable
-private fun Modifier.ring(focused: Boolean, radius: Dp): Modifier {
+fun Modifier.ring(focused: Boolean, radius: Dp): Modifier {
     if (!focused) return this
     val color = LocalLook.current.text
     return drawBehind {
@@ -276,12 +276,14 @@ fun NoteField(value: String, onChange: (String) -> Unit, placeholder: String, mo
     val look = LocalLook.current
     val here = remember { FocusRequester() }
     var had by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     if (focus) LaunchedEffect(Unit) { here.requestFocus() }
     BasicTextField(
         value, { if (it.length <= 280) onChange(it.replace('\n', ' ')) },
-        modifier.focusRequester(here).onFocusChanged {
+        modifier.ring(focused, 24.dp).focusRequester(here).onFocusChanged {
             if (had && !it.isFocused) onDone()
             had = it.isFocused
+            focused = it.isFocused
         }.semantics { contentDescription = placeholder },
         textStyle = Type.body.copy(color = look.text), singleLine = true, cursorBrush = SolidColor(LocalTint.current.accent),
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),

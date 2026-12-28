@@ -245,21 +245,24 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         private set
     private var job: Job? = null
 
+    /** What is new: found, and not in the library when it was found. A title that is kept for later meanwhile stays in its place. */
+    var fresh by mutableStateOf<List<Title>>(emptyList())
+        private set
+
     /** What is typed, found in the own library. */
     val mine: List<Title>
         get() {
             val text = plain(query)
             if (text.isEmpty()) return emptyList()
-            return (overview.shelf + overview.wishes.map { it.title }).distinctBy { it.id }.filter { text in plain(it.name) || text in plain(it.by) }
+            val above = fresh.mapTo(HashSet()) { it.id }
+            return (overview.shelf + overview.wishes.map { it.title }).distinctBy { it.id }.filter { it.id !in above && (text in plain(it.name) || text in plain(it.by)) }
         }
 
-    /** What is new: found, and not in the library. */
-    val fresh: List<Title>
-        get() {
-            val own = library.titles.mapTo(HashSet()) { it.id }
-            val names = library.titles.mapTo(HashSet()) { Triple(plain(it.name), it.kind, it.year) }
-            return found.titles.filter { it.id !in own && (it.year == null || Triple(plain(it.name), it.kind, it.year) !in names) }
-        }
+    private fun notOwn(titles: List<Title>): List<Title> {
+        val own = library.titles.mapTo(HashSet()) { it.id }
+        val names = library.titles.mapTo(HashSet()) { Triple(plain(it.name), it.kind, it.year) }
+        return titles.filter { it.id !in own && (it.year == null || Triple(plain(it.name), it.kind, it.year) !in names) }
+    }
 
     /** The last things that were watched, heard or rated. */
     val recent: List<Title> get() = overview.diary.map { it.title }.distinctBy { it.id }.take(12)
@@ -270,6 +273,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         job?.cancel()
         if (text.isBlank()) {
             found = Found(emptyList())
+            fresh = emptyList()
             searching = false
             return
         }
@@ -278,6 +282,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
             // Not for every letter.
             delay(typing)
             found = catalogue.search(text)
+            fresh = notOwn(found.titles)
             searching = false
         }
     }

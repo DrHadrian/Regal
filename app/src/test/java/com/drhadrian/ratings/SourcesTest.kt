@@ -114,7 +114,7 @@ class SourcesTest {
         answer = {
             json(
                 """{"batchcomplete":true,"query":{"pages":[
-                {"pageid":3,"ns":0,"title":"Parasite (2019 film)","index":2,"description":"2019 South Korean film directed by Bong Joon-ho","extract":"Parasite is a film.\nMore.","thumbnail":{"source":"https://u/p.jpg","width":1,"height":1}},
+                {"pageid":3,"ns":0,"title":"Parasite (2019 film)","index":2,"description":"2019 South Korean film directed by Bong Joon-ho","extract":"Parasite is a   film.\nMore.","thumbnail":{"source":"https://u/p.jpg","width":1,"height":1}},
                 {"pageid":1,"title":"The Matrix","index":1,"description":"1999 film by the Wachowskis"},
                 {"pageid":5,"title":"Film","index":3,"description":"Visual art of moving images"},
                 {"pageid":6,"title":"Old","index":4,"description":"1951 film"},{"pageid":7,"title":"Nothing","index":5}]}}""",
