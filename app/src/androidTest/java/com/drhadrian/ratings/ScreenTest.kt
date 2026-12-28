@@ -239,6 +239,7 @@ class ScreenTest {
     fun seasonsAreOneByOne() {
         val model = show()
         screen.runOnIdle { model.open(titles[2]) }
+        screen.waitForIdle()
         halfway("season-menu-opens", 120) { screen.onNodeWithText("Season 2").performClick() }
         shot("season-menu")
         screen.onNodeWithText("Season 1").performClick()
