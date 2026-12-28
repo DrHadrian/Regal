@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -95,10 +96,10 @@ internal class Selection(start: Int, private val count: Int) {
     }
 
     private companion object {
-        const val HOLDS = 0.6f
+        const val HOLDS = 0.82f
         const val EDGE = 0.05f
-        val FRONT = spring(0.9f, 700f, 0.0005f)
-        val BEHIND = spring(0.95f, 480f, 0.0005f)
+        val FRONT = spring(0.62f, 950f, 0.0005f)
+        val BEHIND = spring(0.7f, 700f, 0.0005f)
     }
 }
 
@@ -134,7 +135,8 @@ internal fun Following(choices: List<Choice>, selected: Int, gap: Dp, height: Dp
     }
 
     Box(
-        modifier.pointerInput(count) {
+        // A layer of its own: while it moves, neither the page nor the glass below it is drawn again.
+        modifier.graphicsLayer { }.pointerInput(count) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture

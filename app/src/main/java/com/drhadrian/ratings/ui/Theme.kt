@@ -188,18 +188,18 @@ data class Soft(val topStart: Dp, val topEnd: Dp = topStart, val bottomEnd: Dp =
 }
 
 /**
- * How things move: the springs of Material 3 Expressive, with the numbers of its motion scheme.
+ * How things move: the springs of Material 3 Expressive. The larger ones are a little tighter than in its motion scheme, where they felt like floating.
  * What moves or changes its size may overshoot a little; colours and fades never do. With animations turned off, everything jumps.
  */
 object Motion {
     /** Small things under the finger. */
-    fun <T> fast(): SpringSpec<T> = spring(0.6f, 800f)
+    fun <T> fast(): SpringSpec<T> = spring(0.6f, 900f)
 
     /** Everything that moves across a part of the screen. */
-    fun <T> move(): SpringSpec<T> = spring(0.8f, 380f)
+    fun <T> move(): SpringSpec<T> = spring(0.7f, 620f)
 
     /** Whole pages and cards. */
-    fun <T> slow(): SpringSpec<T> = spring(0.8f, 200f)
+    fun <T> slow(): SpringSpec<T> = spring(0.8f, 380f)
 
     /** Colours and fades. */
     fun <T> color(): SpringSpec<T> = spring(1f, 1600f)

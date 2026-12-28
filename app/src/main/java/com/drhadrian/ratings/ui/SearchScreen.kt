@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -134,7 +135,11 @@ private fun Field(model: AppModel, modifier: Modifier) {
     // The add button opens the keyboard, the search icon doesn't.
     var handled by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(model.adding) {
-        if (model.newFirst && model.adding != handled) here.requestFocus()
+        if (model.newFirst && model.adding != handled) {
+            // The page may just be coming back.
+            withFrameNanos { }
+            here.requestFocus()
+        }
         handled = model.adding
     }
     var slow by remember { mutableStateOf(false) }
