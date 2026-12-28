@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.drhadrian.ratings.Message
 import com.drhadrian.ratings.R
@@ -89,7 +90,7 @@ fun BoxScope.AddButton(hidden: Boolean, raised: Boolean, onClick: () -> Unit) {
     val shift by animateDpAsState(if (hidden) 160.dp + edge.bottom else if (raised) (-60).dp else 0.dp, Motion.press())
     val shadow = Black.copy(alpha = 0.18f)
     Press(
-        onClick, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp + edge.bottom).offset(y = shift).dropShadow(Soft(Corner.panel), Shadow(16.dp, shadow, offset = DpOffset(0.dp, 4.dp))),
+        onClick, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp + edge.bottom).offset { IntOffset(0, shift.roundToPx()) }.dropShadow(Soft(Corner.panel), Shadow(16.dp, shadow, offset = DpOffset(0.dp, 4.dp))),
         Modifier.size(64.dp), Corner.panel, color = tint.accent, label = stringResource(R.string.add_something),
     ) { Glyph(R.drawable.ic_add, Modifier.size(28.dp), tint.onAccent) }
 }
