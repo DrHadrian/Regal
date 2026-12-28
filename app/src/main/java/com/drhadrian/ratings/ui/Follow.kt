@@ -82,11 +82,6 @@ internal class Selection(start: Int, private val count: Int) {
 
     /** The finger is [at] an entry; 1.5 lies between the second and the third. */
     fun hold(at: Float, scope: CoroutineScope) {
-        if (!held) {
-            held = true
-            moving?.cancel()
-            moving = scope.launch { swing() }
-        }
         while (at > on + LETS_GO && on < count - 1) on++
         while (at < on - LETS_GO && on > 0) on--
         val pull = (at - on).coerceIn(-1f, 1f)
@@ -94,9 +89,14 @@ internal class Selection(start: Int, private val count: Int) {
         val soft = if (pull < 0 && on == 0 || pull > 0 && on == count - 1) 0.15f else 1f
         toLeft = on + pull * soft * if (pull < 0) FOLLOWS else GLUED
         toRight = on + 1 + pull * soft * if (pull > 0) FOLLOWS else GLUED
+        if (!held || moving?.isActive != true) {
+            held = true
+            moving?.cancel()
+            moving = scope.launch { swing() }
+        }
     }
 
-    /** As long as it is held, both edges swing towards where they are pulled, and keep their speed when that changes. */
+    /** Both edges swing towards where they are pulled, and keep their speed when that changes. Once they are there, this ends until the finger moves again. */
     private suspend fun swing() {
         var before = withFrameNanos { it }
         while (true) {
@@ -115,6 +115,11 @@ internal class Selection(start: Int, private val count: Int) {
             }
             left = a.coerceAtLeast(-EDGE)
             right = b.coerceIn(left + 0.5f, count + EDGE)
+            if (abs(toLeft - a) + abs(toRight - b) < 0.002f && abs(leftSpeed) + abs(rightSpeed) < 0.02f) {
+                leftSpeed = 0f
+                rightSpeed = 0f
+                return
+            }
         }
     }
 
