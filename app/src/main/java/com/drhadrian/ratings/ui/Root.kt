@@ -27,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,16 +46,20 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.Page
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Tab
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The add button grows from its own place. */
@@ -136,7 +142,7 @@ private fun watching(model: AppModel, onHide: (Boolean) -> Unit): NestedScrollCo
 
 /** Where we are: a main page, or [depth] pages further in. */
 private data class Place(val tab: Tab, val depth: Int, val page: Page?) {
-    val key: String get() = if (page == null) tab.name else "$depth $page"
+    val key: String get() = if (page == null) "tabs" else "$depth $page"
 }
 
 private fun placeOf(model: AppModel, depth: Int = model.pages.size) = Place(model.tab, depth, model.pages.getOrNull(depth - 1))
@@ -212,9 +218,62 @@ private fun Pages(model: AppModel) {
             // While a finger moves the page, its picture belongs to it and doesn't travel on its own.
             CompositionLocalProvider(LocalJourney provides if (pulled == null) this@SharedTransitionLayout else null, LocalStage provides this) {
                 Box(pushed.then(below).fillMaxSize().background(look.page)) {
-                    holder.SaveableStateProvider(shown.key) { if (shown.page == null) TabPage(model, shown.tab) else PageOf(model, shown.page) }
+                    holder.SaveableStateProvider(shown.key) { if (shown.page == null) TabPages(model) else PageOf(model, shown.page) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The main pages. Once they were seen, or the app has a moment, they stay built, so changing between them only moves and fades them:
+ * the selection of the bar can run over all of them without a pause.
+ */
+@Composable
+private fun TabPages(model: AppModel) {
+    val tab = model.tab
+    val holder = rememberSaveableStateHolder()
+    val built = remember { mutableStateListOf(tab) }
+    if (tab !in built) built += tab
+    LaunchedEffect(Unit) {
+        Tab.entries.forEach {
+            delay(500)
+            if (it !in built) built += it
+        }
+    }
+    var shown by remember { mutableStateOf(tab) }
+    var before by remember { mutableStateOf<Tab?>(null) }
+    if (shown != tab) {
+        before = shown
+        shown = tab
+    }
+    // New ones for every change, so that the page isn't there for a moment before it comes.
+    val there = remember(tab) { Animatable(if (before == null) 1f else 0f) }
+    val clear = remember(tab) { Animatable(if (before == null) 1f else 0f) }
+    LaunchedEffect(tab) {
+        if (before == null) return@LaunchedEffect
+        launch { clear.animateTo(1f, tween(170)) }
+        there.animateTo(1f, Motion.move())
+        before = null
+    }
+    val stage = LocalStage.current
+    built.forEach { one ->
+        key(one) {
+            val here = one == tab
+            val way = if ((before ?: tab) < tab) 1 else -1
+            Box(
+                Modifier.fillMaxSize().zIndex(if (here) 1f else 0f).layout { measurable, room ->
+                    val page = measurable.measure(room)
+                    // What isn't seen isn't drawn.
+                    layout(page.width, page.height) {
+                        if (here || one == before) page.placeWithLayer(0, 0) {
+                            translationX = 40.dp.toPx() * way * if (here) 1 - there.value else -there.value
+                            // First the old one goes, then the new one comes.
+                            alpha = if (here) ((clear.value - 0.3f) / 0.7f).coerceIn(0f, 1f) else (1 - clear.value / 0.35f).coerceIn(0f, 1f)
+                        }
+                    }
+                }.then(if (here) Modifier else Modifier.clearAndSetSemantics { }),
+            ) { CompositionLocalProvider(LocalStage provides if (here) stage else null) { holder.SaveableStateProvider(one.name) { TabPage(model, one) } } }
         }
     }
 }

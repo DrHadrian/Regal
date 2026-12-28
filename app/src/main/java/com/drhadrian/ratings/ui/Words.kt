@@ -53,6 +53,9 @@ fun kindName(kind: Kind): String = stringResource(
 @Composable
 fun underline(title: Title, overview: Overview): String {
     val season = if (title.kind == Kind.Series) overview.lastSeason(title) else null
+    // Next to the average of several seasons it says how many those are.
+    val rated = overview.seasonScores(title.id).size
+    if (rated > 1) return listOf(kindName(title.kind), pluralStringResource(R.plurals.seasons, rated, rated)).joinToString(", ")
     return if (season != null) stringResource(R.string.series_season, season) else plainLine(title)
 }
 

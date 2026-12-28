@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -59,6 +60,7 @@ fun rememberBehind(): Behind {
 /** Marks what glass above it lets through. It needs a background of its own, and the glass must not be inside it. */
 fun Modifier.behind(behind: Behind, page: Color): Modifier = this
     .onGloballyPositioned { behind.place = it }
+    .graphicsLayer { }
     .drawWithContent {
         behind.layer.record { this@drawWithContent.drawContent() }
         drawLayer(behind.layer)

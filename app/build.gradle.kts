@@ -35,7 +35,12 @@ android {
     signingConfigs.getByName("debug") { storeFile = file("debug.keystore") }
 
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            // This is the build that gets tried on a phone, and Android only runs apps at full speed when they can't be debugged.
+            // To step through the code, turn it on for a moment.
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
