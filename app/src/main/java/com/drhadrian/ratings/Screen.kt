@@ -14,11 +14,12 @@ class TvMaze(private val web: Web, private val base: String, private val pause: 
     }
 
     override suspend fun details(title: Title): Title {
-        val url = "$base/shows/${title.id.removePrefix(prefix)}".toHttpUrl().newBuilder().addQueryParameter("embed", "episodes").build()
+        val url = "$base/shows/${title.id.removePrefix(prefix)}".toHttpUrl().newBuilder().addQueryParameter("embed[]", "episodes").addQueryParameter("embed[]", "seasons").build()
         val show = web.read(url, Show.serializer(), pause)
         // Specials have no number and belong to no season.
         val episodes = show.embedded?.episodes.orEmpty().filter { it.number != null }
-        return title(show).copy(seed = title.seed, parts = episodes.map { Part("${it.id}", it.name, it.number ?: 0, it.season, it.image?.medium, dayOf(it.date)) })
+        val seasons = show.embedded?.seasons.orEmpty().mapNotNull { season -> season.number?.let { Season(it, season.image?.original ?: season.image?.medium, dayOf(season.premiered), plainText(season.summary.orEmpty())) } }
+        return title(show).copy(seed = title.seed, seasons = seasons, parts = episodes.map { Part("${it.id}", it.name, it.number ?: 0, it.season, it.image?.medium, dayOf(it.date)) })
     }
 
     private fun title(show: Show) = Title(
@@ -37,7 +38,9 @@ class TvMaze(private val web: Web, private val base: String, private val pause: 
 
     @Serializable private data class Channel(val name: String = "")
 
-    @Serializable private data class Embedded(val episodes: List<Episode> = emptyList())
+    @Serializable private data class Embedded(val episodes: List<Episode> = emptyList(), val seasons: List<One> = emptyList())
+
+    @Serializable private data class One(val number: Int? = null, @SerialName("premiereDate") val premiered: String? = null, val summary: String? = null, val image: Image? = null)
 
     @Serializable private data class Episode(val id: Long, val name: String = "", val season: Int = 0, val number: Int? = null, @SerialName("airdate") val date: String? = null, val image: Image? = null)
 }

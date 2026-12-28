@@ -28,6 +28,9 @@ data class Row(val day: LocalDate, val title: Title, val entries: List<Pair<Entr
 /** A series that is not finished: what comes next, and how far its season is. */
 data class Watching(val title: Title, val next: Part, val seen: Int, val total: Int)
 
+/** Something finished without a score; [part] is the season of a series. */
+data class Waiting(val title: Title, val part: Part?, val entry: Entry)
+
 data class LaterRow(val title: Title, val wish: Wish)
 
 /** Everything the screens want to know about a library, worked out only once. */
@@ -43,7 +46,14 @@ class Overview(val library: Library) {
 
     fun title(id: String): Title? = titles[id]
     fun wish(id: String): Wish? = later[id]
-    fun score(title: String, part: String? = null): Int? = scores[Key(title, part)]?.score
+
+    /** A series as a whole has the average of its seasons. */
+    fun score(title: String, part: String? = null): Int? = scores[Key(title, part)]?.score ?: if (part == null) average(title) else null
+    private fun average(title: String): Int? = seasonScores(title).let { if (it.isEmpty()) null else Math.round(it.average()).toInt() }
+
+    /** The latest score of every season that has one. */
+    fun seasonScores(title: String): List<Int> = byTitle[title].orEmpty().map { it.part }.distinct().filter(::isSeason).mapNotNull { scores[Key(title, it)]?.score }
+
     fun seen(title: String, part: String? = null): Boolean = Key(title, part) in seen
 
     /** Whether anything of it was watched, heard or rated. */
@@ -52,8 +62,14 @@ class Overview(val library: Library) {
     /** The latest entry of a title or part, with or without a score. */
     fun latest(title: String, part: String? = null): Entry? = byTitle[title]?.find { it.part == part }
 
-    /** All scores a title was given, newest first. */
-    fun history(title: String): List<Entry> = byTitle[title].orEmpty().filter { it.part == null && it.score != null }
+    /** All scores a title or a season was given, newest first. */
+    fun history(title: String, part: String? = null): List<Entry> = byTitle[title].orEmpty().filter { it.part == part && it.score != null }
+
+    /** The season something was written down for last. */
+    fun lastSeason(title: Title): Int? = byTitle[title.id].orEmpty().firstNotNullOfOrNull { title.part(it.part)?.season }
+
+    /** The season a series is about right now: the one that goes on, the last one, or the first. */
+    fun season(title: Title, today: LocalDate): Int = (if (known(title.id)) next(title, today)?.season?.takeIf { it == lastSeason(title) } else null) ?: lastSeason(title) ?: title.seasonNumbers.first()
 
     /** All rated and seen titles: highest score first, those without one last. */
     val shelf: List<Title> = byTitle.keys.mapNotNull(titles::get).sortedWith(compareByDescending<Title> { score(it.id) ?: -1 }.thenBy { it.name.lowercase() })
@@ -66,7 +82,7 @@ class Overview(val library: Library) {
         val rows = LinkedHashMap<String, MutableList<Pair<Entry, Part?>>>()
         for (entry in entries) {
             val title = titles[entry.title] ?: continue
-            val key = if (entry.part == null) "${entry.title} own" else entry.title
+            val key = if (entry.part == null) "${entry.title} own" else if (isSeason(entry.part)) "${entry.title} seasons" else entry.title
             rows.getOrPut(key) { mutableListOf() } += entry to title.part(entry.part)
         }
         rows.values.map { found ->
@@ -74,46 +90,61 @@ class Overview(val library: Library) {
         }
     }
 
+    /** Titles and seasons are compared with each other, and episodes with tracks. */
+    private fun whole(part: String?) = part == null || isSeason(part)
+
     /** The best next to [value]: the one just below or the same, and the one just above. */
     fun neighbours(value: Int, key: Key): Pair<Rated?, Rated?> {
-        val others = scores.entries.filter { (it.key.part == null) == (key.part == null) && it.key != key }.mapNotNull { (other, entry) ->
+        val others = scores.entries.filter { whole(it.key.part) == whole(key.part) && it.key != key }.mapNotNull { (other, entry) ->
             val title = titles[other.title] ?: return@mapNotNull null
-            Rated(title.part(other.part)?.name ?: title.name, title.picture, entry.score ?: return@mapNotNull null)
+            Rated(title.part(other.part)?.takeIf { !it.isSeason }?.name ?: title.name, title.picture, entry.score ?: return@mapNotNull null)
         }.sortedWith(compareBy({ it.score }, { it.name }))
         return others.lastOrNull { it.score <= value } to others.firstOrNull { it.score > value }
     }
 
     /** The episode after the last one seen, as long as it is out. */
     fun next(title: Title, today: LocalDate): Part? {
-        val last = title.parts.indexOfLast { seen(title.id, it.id) }
+        val done = title.seasonNumbers.filter { done(title, it) }
+        val last = title.parts.indexOfLast { it.season in done || seen(title.id, it.id) }
         return title.parts.drop(last + 1).firstOrNull()?.takeIf { it.isOut(today) }
     }
 
-    /** A series that was last ticked off as a whole is finished, however many episodes were noted. */
-    fun finished(title: Title): Boolean = byTitle[title.id]?.firstOrNull()?.let { it.part == null && it.score == null } == true
+    /**
+     * A season is done when it was ticked off, or rated without noting any episode.
+     * One that is rated while its episodes are noted goes on.
+     */
+    fun done(title: Title, season: Int): Boolean {
+        val entry = latest(title.id, seasonId(season)) ?: return false
+        return entry.score == null || title.parts.none { it.season == season && seen(title.id, it.id) }
+    }
 
     /** How many episodes of a season were seen, and how many it has. */
     fun progress(title: Title, season: Int): Pair<Int, Int> = title.parts.filter { it.season == season }.let { parts -> parts.count { seen(title.id, it.id) } to parts.size }
 
     /** Series that were begun and go on, the last one watched first. */
-    fun watching(today: LocalDate): List<Watching> = byTitle.keys.mapNotNull(titles::get).filter { it.kind == Kind.Series && !finished(it) }.mapNotNull { title ->
+    fun watching(today: LocalDate): List<Watching> = byTitle.keys.mapNotNull(titles::get).filter { it.kind == Kind.Series }.mapNotNull { title ->
         val begun = title.parts.any { seen(title.id, it.id) }
         val next = if (begun) next(title, today) else null
         next?.let { progress(title, it.season).let { (seen, total) -> Watching(title, next, seen, total) } }
     }
 
     /** What was finished in the last two weeks and still has no score. */
-    fun unrated(today: LocalDate): Pair<Title, Entry>? = newest.asSequence().takeWhile { it.day > today.toEpochDay() - 14 }.firstNotNullOfOrNull { entry ->
+    fun unrated(today: LocalDate): Waiting? = newest.asSequence().takeWhile { it.day > today.toEpochDay() - 14 }.firstNotNullOfOrNull { entry ->
         val title = titles[entry.title] ?: return@firstNotNullOfOrNull null
-        val finished = entry.part == null || title.parts.lastOrNull()?.id == entry.part && title.parts.all { seen(title.id, it.id) }
-        if (finished && score(title.id) == null) title to entry else null
+        val part = title.part(entry.part)
+        // With its last track or episode, the album or season is finished.
+        val siblings = title.parts.filter { title.kind != Kind.Series || it.season == part?.season }
+        if (part != null && !part.isSeason && (siblings.lastOrNull()?.id != part.id || siblings.any { !seen(title.id, it.id) })) return@firstNotNullOfOrNull null
+        val about = if (title.kind == Kind.Series) title.season(part?.season ?: title.seasonNumbers.first()) else null
+        if (score(title.id, about?.id) == null) Waiting(title, about, entry) else null
     }
 
-    private val rated: List<Pair<Title, Entry>> = scores.values.filter { it.part == null }.mapNotNull { entry -> titles[entry.title]?.let { it to entry } }
+    /** Every rated title once, with its newest score. */
+    private val rated: List<Pair<Title, Entry>> = newest.filter { it.score != null && whole(it.part) }.distinctBy { it.title }.mapNotNull { entry -> titles[entry.title]?.let { it to entry } }
 
-    fun best(year: Int): List<Title> = rated.filter { LocalDate.ofEpochDay(it.second.day).year == year }.sortedWith(compareByDescending<Pair<Title, Entry>> { it.second.score }.thenBy { it.first.name }).take(12).map { it.first }
+    fun best(year: Int): List<Title> = rated.filter { LocalDate.ofEpochDay(it.second.day).year == year }.map { it.first }.sortedWith(compareByDescending<Title> { score(it.id) }.thenBy { it.name }).take(12)
 
-    fun rated(month: YearMonth): List<Title> = rated.filter { YearMonth.from(LocalDate.ofEpochDay(it.second.day)) == month }.sortedWith(compareByDescending<Pair<Title, Entry>> { it.second.day }.thenByDescending { it.second.id }).map { it.first }
+    fun rated(month: YearMonth): List<Title> = rated.filter { YearMonth.from(LocalDate.ofEpochDay(it.second.day)) == month }.map { it.first }
 }
 
 fun Part.isOut(today: LocalDate): Boolean = released == null || released <= today.toEpochDay()

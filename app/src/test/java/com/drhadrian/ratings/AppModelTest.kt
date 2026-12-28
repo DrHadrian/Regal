@@ -208,6 +208,28 @@ class AppModelTest {
     }
 
     @Test
+    fun `a series is rated and ticked off by the season`() = test {
+        val two = series.copy(parts = series.parts + Part("s3", "New", 1, 2))
+        val model = model()
+        model.tick(two, two.parts[0])
+        model.rate(two)
+        assertEquals("the one that is being watched", seasonId(1), model.rating!!.part!!.id)
+        model.give(80)
+        model.rate(two, two.season(2))
+        model.give(90)
+        assertEquals(85, model.overview.score("s"))
+        model.removeScore(two, two.season(2))
+        assertEquals(80, model.overview.score("s"))
+        model.remove(two)
+        model.wish(two)
+        model.tick(two)
+        assertEquals("the whole series means all its seasons", listOf(seasonId(1), seasonId(2)), store.kept.entries.map { it.part })
+        assertEquals(emptyList<Watching>(), model.overview.watching(today))
+        model.tick(two)
+        assertEquals(emptyList<Entry>(), store.kept.entries)
+    }
+
+    @Test
     fun `removing the score keeps the diary, removing the title keeps nothing`() = test {
         val model = model(Library(listOf(film), listOf(Entry(1, "f", day = 20000, score = 80))))
         model.open(film)

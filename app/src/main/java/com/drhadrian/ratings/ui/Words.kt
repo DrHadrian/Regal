@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.drhadrian.ratings.Kind
 import com.drhadrian.ratings.Overview
+import com.drhadrian.ratings.Part
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Section
 import com.drhadrian.ratings.Since
@@ -51,7 +52,7 @@ fun kindName(kind: Kind): String = stringResource(
 /** The second line of a title: the artist, "Film, 2025", or for a series that was begun "Series, season 2". */
 @Composable
 fun underline(title: Title, overview: Overview): String {
-    val season = if (title.kind == Kind.Series) title.parts.lastOrNull { overview.seen(title.id, it.id) }?.season else null
+    val season = if (title.kind == Kind.Series) overview.lastSeason(title) else null
     return if (season != null) stringResource(R.string.series_season, season) else plainLine(title)
 }
 
@@ -76,6 +77,17 @@ fun lengthOf(title: Title): String? {
         Kind.Series -> listOfNotNull(seasons.takeIf { it > 1 }?.let { pluralStringResource(R.plurals.seasons, it, it) }, title.parts.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.episodes, it, it) }).joinToString(", ").ifEmpty { null }
     }
 }
+
+/** A season on its own: "8 episodes". */
+@Composable
+fun lengthOf(title: Title, season: Int): String? = title.parts.count { it.season == season }.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.episodes, it, it) }
+
+@Composable
+fun seasonName(season: Int): String = if (season == 0) stringResource(R.string.specials) else stringResource(R.string.season, season)
+
+/** What the rating card is about: "Lamp Oil", or "Lighthouse Shift, season 2". */
+@Composable
+fun aboutName(title: Title, part: Part?): String = if (part == null) title.name else if (!part.isSeason) nameOf(part) else if (title.seasonNumbers.size > 1) stringResource(R.string.title_season, title.name, part.season) else title.name
 
 @Composable
 fun duration(minutes: Int): String = if (minutes < 60) stringResource(R.string.minutes, minutes) else if (minutes % 60 == 0) stringResource(R.string.hours, minutes / 60) else stringResource(R.string.hours_minutes, minutes / 60, minutes % 60)

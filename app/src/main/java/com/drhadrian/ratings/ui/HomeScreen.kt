@@ -58,15 +58,15 @@ fun HomeScreen(model: AppModel) {
                 if (suggestion == null && watching.isEmpty() && best.isEmpty() && monthly.isEmpty()) {
                     item { Empty(stringResource(R.string.empty_home), stringResource(R.string.empty_home_text), button = stringResource(R.string.add_something), onClick = model::add) }
                 }
-                suggestion?.let { (title, entry) ->
-                    item("suggestion") { Rising(0) { Suggestion(title, whenFinished(entry, today), { model.open(title, "suggestion") }) { model.rate(title) } } }
+                suggestion?.let { (title, part, entry) ->
+                    item("suggestion") { Rising(0) { Suggestion(title, aboutName(title, part), whenFinished(entry, today), { model.open(title, "suggestion", part?.season) }) { model.rate(title, part) } } }
                 }
                 if (watching.isNotEmpty()) {
                     item("watching") {
                         Rising(0) {
                             Group(stringResource(R.string.still_watching), { model.choose(Tab.Library) }) {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(watching, { it.title.id }) { WatchingCard(it) { model.open(it.title, "watching") } }
+                                    items(watching, { it.title.id }) { WatchingCard(it) { model.open(it.title, "watching", it.next.season) } }
                                 }
                             }
                         }
@@ -109,7 +109,7 @@ private fun Group(name: String, onClick: (() -> Unit)? = null, content: @Composa
 }
 
 @Composable
-private fun Suggestion(title: Title, text: String, onOpen: () -> Unit, onRate: () -> Unit) {
+private fun Suggestion(title: Title, name: String, text: String, onOpen: () -> Unit, onRate: () -> Unit) {
     val look = LocalLook.current
     Row(
         Modifier.padding(horizontal = 16.dp).pressCard(onOpen).fillMaxWidth().heightIn(min = 72.dp).clip(Soft(Corner.panel)).background(look.raised).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
@@ -117,7 +117,7 @@ private fun Suggestion(title: Title, text: String, onOpen: () -> Unit, onRate: (
     ) {
         Picture(title.picture, title.name, Modifier.shared("suggestion ${title.id}", Corner.onPicture).size(56.dp), Corner.onPicture)
         Column(Modifier.weight(1f)) {
-            Label(title.name, Type.bodySemibold)
+            Label(name, Type.bodySemibold)
             Label(text, Type.caption, color = look.muted)
         }
         SmallButton(stringResource(R.string.rate), onRate, label = stringResource(R.string.rate_name, title.name))
@@ -145,7 +145,7 @@ private fun WatchingCard(watching: Watching, onClick: () -> Unit) {
 
 /** Some episodes have no name of their own yet. */
 @Composable
-fun nameOf(part: Part): String = part.name.ifBlank { stringResource(R.string.episode, part.number) }
+fun nameOf(part: Part): String = if (part.isSeason) seasonName(part.season) else part.name.ifBlank { stringResource(R.string.episode, part.number) }
 
 @Composable
 private fun TileRow(titles: List<Title>, model: AppModel, from: String) {

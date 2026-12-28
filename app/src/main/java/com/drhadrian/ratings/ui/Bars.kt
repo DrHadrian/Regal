@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -73,22 +72,18 @@ fun BoxScope.NavigationBar(behind: Behind, selected: Tab, joined: Boolean, onCho
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(behind, look.bar, Soft(corner, corner, 0.dp, 0.dp), Color.Unspecified)
             .drawBehind { drawRect(line, Offset.Zero, Size(size.width, 1.dp.toPx())) }.padding(bottom = LocalEdge.current.bottom),
     ) {
-        Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Tab.entries.forEach { tab ->
-                val on = tab == selected
-                val (icon, name) = when (tab) {
-                    Tab.Home -> (if (on) R.drawable.ic_home_on else R.drawable.ic_home) to R.string.home
-                    Tab.Search -> R.drawable.ic_search to R.string.search
-                    Tab.Diary -> R.drawable.ic_diary to R.string.diary
-                    Tab.Library -> (if (on) R.drawable.ic_library_on else R.drawable.ic_library) to R.string.library
-                }
-                val fill by animateFloatAsState(if (on) 1f else 0f, Motion.press())
-                val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
-                Press({ if (!on) view.choose(); onChoose(tab) }, Modifier.weight(1f).height(72.dp), Modifier.fillMaxWidth().height(48.dp), label = stringResource(name), selected = on, role = Role.Tab) {
-                    // The selection opens from the middle, as in Material.
-                    Box(Modifier.matchParentSize().graphicsLayer { scaleX = 0.4f + 0.6f * fill; alpha = fill.coerceIn(0f, 1f) }.background(tint.container, Soft(Corner.inPanel)))
-                    Crossfade(icon, animationSpec = Motion.color()) { Glyph(it, color = ink) }
-                }
+        Following(Tab.entries.size, selected.ordinal, 8.dp, 48.dp, Corner.inPanel, { onChoose(Tab.entries[it]) }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(72.dp)) { i, follower ->
+            val tab = Tab.entries[i]
+            val on = i == follower.nearest
+            val (icon, name) = when (tab) {
+                Tab.Home -> (if (on) R.drawable.ic_home_on else R.drawable.ic_home) to R.string.home
+                Tab.Search -> R.drawable.ic_search to R.string.search
+                Tab.Diary -> R.drawable.ic_diary to R.string.diary
+                Tab.Library -> (if (on) R.drawable.ic_library_on else R.drawable.ic_library) to R.string.library
+            }
+            val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
+            Press({ if (tab != selected) view.choose(); onChoose(tab) }, Modifier.weight(1f).height(72.dp), Modifier.fillMaxWidth().height(48.dp), label = stringResource(name), selected = tab == selected, role = Role.Tab) {
+                Crossfade(icon, Modifier.lens(follower, i), Motion.color()) { Glyph(it, color = ink) }
             }
         }
     }
@@ -202,26 +197,40 @@ fun TwoTitles(first: String, second: String, secondOn: Boolean, onChoose: (Boole
     }
 }
 
-/** A few joined choices. The selected one is round and tinted. */
+/** A few joined choices. The selected one is round and tinted, and the selection follows a finger that moves over them. */
 @Composable
-fun Segments(names: List<String>, selected: Int?, modifier: Modifier = Modifier, height: Dp = 40.dp, onChoose: (Int) -> Unit) {
+fun Segments(names: List<String>, selected: Int, modifier: Modifier = Modifier, onChoose: (Int) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
     val view = LocalView.current
-    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
-        names.forEachIndexed { i, name ->
-            val on = i == selected
-            val end = height / 2
-            Press(
-                { if (!on) view.choose(); onChoose(i) }, Modifier.weight(1f), Modifier.fillMaxWidth().heightIn(min = height), end, color = if (on) tint.container else look.neutral, selected = if (selected == null) null else on,
-                shape = { pressed ->
-                    val left = pressed ?: if (on || i == 0) end else Corner.joined
-                    val right = pressed ?: if (on || i == names.lastIndex) end else Corner.joined
-                    Soft(left, right, right, left)
-                },
-            ) { Label(name, if (height == 40.dp) Type.label.fixed() else Type.labelMedium.fixed(), Modifier.padding(horizontal = 4.dp), if (on) tint.onContainer else look.text) }
+    Following(names.size, selected, 4.dp, 40.dp, 20.dp, onChoose, modifier.fillMaxWidth()) { i, follower ->
+        val on = i == follower.nearest
+        val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
+        Press({ if (i != selected) view.choose(); onChoose(i) }, Modifier.weight(1f), Modifier.fillMaxWidth().heightIn(min = 40.dp), 20.dp, joined(i, names.lastIndex, 20.dp, on), selected = i == selected) {
+            // The grey makes room for the selection.
+            Box(Modifier.matchParentSize().drawBehind { drawRect(look.neutral, alpha = 1 - follower.on(i)) })
+            Label(names[i], Type.label.fixed(), Modifier.padding(horizontal = 4.dp), ink)
         }
     }
+}
+
+/** The same without a selection: a tap is all it takes. */
+@Composable
+fun Choose(names: List<String>, onChoose: (Int) -> Unit) {
+    val look = LocalLook.current
+    val view = LocalView.current
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+        names.forEachIndexed { i, name ->
+            Press({ view.choose(); onChoose(i) }, Modifier.weight(1f), Modifier.fillMaxWidth().heightIn(min = 48.dp), 24.dp, joined(i, names.lastIndex, 24.dp, false), look.neutral) { Label(name, Type.labelMedium.fixed(), Modifier.padding(horizontal = 4.dp)) }
+        }
+    }
+}
+
+/** Joined parts are only round at the ends of the row, and where they are selected. */
+private fun joined(i: Int, last: Int, end: Dp, on: Boolean): (Dp?) -> Soft = { pressed ->
+    val left = pressed ?: if (on || i == 0) end else Corner.joined
+    val right = pressed ?: if (on || i == last) end else Corner.joined
+    Soft(left, right, right, left)
 }
 
 /** A plain cover over everything below, for menus and the rating card. */

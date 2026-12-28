@@ -17,7 +17,7 @@ enum class Tab { Home, Search, Diary, Library }
 
 sealed interface Page {
     /** [from] says which picture was pressed, so the page can grow out of it. */
-    data class Of(val id: String, val from: String? = null) : Page
+    data class Of(val id: String, val from: String? = null, val season: Int? = null) : Page
 
     data object About : Page
 }
@@ -38,7 +38,7 @@ class Message(val id: Long, val word: Word, val back: () -> Unit)
 
 /** All state and every action, without Android screens, so it is tested without a phone. */
 class AppModel(private val store: Store, private val catalogue: Catalogue, val today: () -> LocalDate = LocalDate::now, private val typing: Long = 350) : ViewModel() {
-    var library by mutableStateOf(store.load())
+    var library by mutableStateOf(store.load().seasoned())
         private set
     val overview by derivedStateOf { Overview(library) }
 
@@ -90,9 +90,9 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     fun known(id: String): Title? = overview.title(id) ?: looked[id]
     fun saved(id: String): Boolean = overview.title(id) != null
 
-    fun open(title: Title, from: String? = null) {
+    fun open(title: Title, from: String? = null, season: Int? = null) {
         if (!saved(title.id)) looked.getOrPut(title.id) { title }
-        pages += Page.Of(title.id, from)
+        pages += Page.Of(title.id, from, season)
         refresh(title.id)
     }
 
@@ -100,7 +100,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     fun refresh(id: String, again: Boolean = false) {
         val title = known(id) ?: return
         val now = today().toEpochDay()
-        if (loading[id] == true || !again && title.checked != 0L && (title.kind != Kind.Series || title.checked >= now)) return
+        if (loading[id] == true || !again && title.checked != 0L && (title.kind != Kind.Series || title.checked >= now && title.seasons.isNotEmpty())) return
         loading[id] = true
         problems -= id
         viewModelScope.launch {
@@ -168,12 +168,16 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
      * Only [again] writes a new one next to the old ones.
      */
     fun rate(title: Title, part: Part? = null, entry: Entry? = null, again: Boolean = false) {
-        val old = if (again) null else entry ?: overview.latest(title.id, part?.id)
-        val best = overview.score(title.id, part?.id)
+        val about = part ?: seasonOf(title)
+        val old = if (again) null else entry ?: overview.latest(title.id, about?.id)
+        val best = overview.score(title.id, about?.id)
         val sort = if (again && best != null) Sort.Again else if (old?.score != null) Sort.Change else if (best != null) Sort.Again else Sort.First
         message = null
-        rating = Rating(known(title.id) ?: title, part, old?.score ?: best ?: START, old?.let { LocalDate.ofEpochDay(it.day) } ?: today(), old?.note.orEmpty(), old?.id, sort)
+        rating = Rating(known(title.id) ?: title, about, old?.score ?: best ?: START, old?.let { LocalDate.ofEpochDay(it.day) } ?: today(), old?.note.orEmpty(), old?.id, sort)
     }
+
+    /** A series is always rated by the season; [title] alone means the one it is about right now. */
+    private fun seasonOf(title: Title): Part? = if (title.kind == Kind.Series) title.season(overview.season(title, today())) else null
 
     fun set(value: Int) = draft { it.copy(value = value.coerceIn(0, HIGHEST)) }
     fun setDay(day: LocalDate) = draft { it.copy(day = minOf(day, today())) }
@@ -216,13 +220,16 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
 
     private fun word(title: Title) = if (title.kind == Kind.Music) Word.Heard else Word.Seen
 
-    /** Ticks something off without a score, or takes that back. */
+    /** Ticks something off without a score, or takes that back. A series as a whole means every season that is out. */
     fun tick(title: Title, part: Part? = null) {
-        val latest = overview.latest(title.id, part?.id)
-        if (latest != null && latest.score == null) {
-            change(Word.Removed, title) { it.copy(entries = it.entries - latest) }
+        val parts = if (part == null && title.kind == Kind.Series) title.seasonNumbers.map(title::season).filter { it.isOut(today()) }.ifEmpty { listOf(title.season(title.seasonNumbers.first())) } else listOf(part)
+        val ticked = parts.mapNotNull { overview.latest(title.id, it?.id) }.filter { it.score == null }
+        if (ticked.size == parts.size) {
+            change(Word.Removed, title) { it.copy(entries = it.entries - ticked.toSet()) }
         } else {
-            change(word(title), title) { it.copy(entries = it.entries + Entry(next(), title.id, part?.id, today().toEpochDay()), later = it.later.filter { wish -> wish.title != title.id }) }
+            val day = today().toEpochDay()
+            val new = parts.filter { one -> ticked.none { it.part == one?.id } }.map { Entry(next(), title.id, it?.id, day) }
+            change(word(title), title) { it.copy(entries = it.entries + new, later = it.later.filter { wish -> wish.title != title.id }) }
         }
     }
 
@@ -238,7 +245,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     fun setReason(title: Title, note: String) = keep(library.copy(later = library.later.map { if (it.title == title.id) it.copy(note = note.trim()) else it }))
 
     /** The diary still knows that it was seen. */
-    fun removeScore(title: Title) = change(Word.Removed, title) { it.copy(entries = it.entries.map { entry -> if (entry.title == title.id && entry.part == null) entry.copy(score = null) else entry }) }
+    fun removeScore(title: Title, part: Part? = null) = change(Word.Removed, title) { it.copy(entries = it.entries.map { entry -> if (entry.title == title.id && entry.part == part?.id) entry.copy(score = null) else entry }) }
 
     fun remove(title: Title) = change(Word.Removed, title) { it.copy(entries = it.entries.filter { entry -> entry.title != title.id }, later = it.later.filter { wish -> wish.title != title.id }) }
 

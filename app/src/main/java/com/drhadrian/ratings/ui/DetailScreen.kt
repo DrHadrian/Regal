@@ -3,7 +3,9 @@ package com.drhadrian.ratings.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -101,24 +103,25 @@ fun tintFor(model: AppModel, title: Title?): Tint {
 }
 
 @Composable
-fun DetailScreen(model: AppModel, title: Title, from: String? = null) {
+fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int? = null) {
     val look = LocalLook.current
     val behind = rememberBehind()
     val overview = model.overview
     val today = model.today()
-    val upNext = if (title.kind != Kind.Series || overview.finished(title)) null else overview.next(title, today)
-    val seasons = title.parts.map { it.season }.distinct()
-    val last = title.parts.lastOrNull { overview.seen(title.id, it.id) }
-    var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
-    val season = chosen?.takeIf { it in seasons } ?: upNext?.season ?: last?.season ?: seasons.firstOrNull() ?: 1
+    val upNext = if (title.kind == Kind.Series) overview.next(title, today) else null
+    val seasons = title.seasonNumbers
+    var chosen by rememberSaveable { mutableStateOf(first) }
+    val season = chosen?.takeIf { it in seasons } ?: overview.season(title, today)
+    // A series is rated by the season, so everything on this page is about the chosen one.
+    val part = if (title.kind == Kind.Series) title.season(season) else null
     var menu by remember { mutableStateOf(false) }
-    val history = overview.history(title.id)
+    val history = overview.history(title.id, part?.id)
     val wish = overview.wish(title.id)
     var writing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = endOf(false))) {
-                item("hero") { Hero(model, title, season, from) }
+                item("hero") { Hero(model, title, part, from) }
                 if (wish != null && (writing || wish.note.isNotBlank())) item("reason") { Reason(wish.note, writing, { writing = true }) { model.setReason(title, it); writing = false } }
                 if (title.parts.isEmpty() && model.loading[title.id] == true && title.kind != Kind.Film) item("waiting") { Waiting(4, Modifier.padding(top = 8.dp)) }
                 model.problems[title.id]?.let { problem ->
@@ -136,18 +139,18 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null) {
                         Row(Modifier.animateItem().padding(top = if (title.kind == Kind.Film) 20.dp else 18.dp, end = 16.dp, bottom = 4.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                             SectionTitle(stringResource(R.string.your_ratings), Modifier.weight(1f).padding(start = 16.dp))
                             // Changing a rating and rating something once more are two different things.
-                            Press({ model.rate(title, again = true) }, Modifier.height(40.dp), Modifier.heightIn(min = 40.dp), Corner.panel, color = look.neutral) { Label(stringResource(R.string.rate_again), Type.label, Modifier.padding(horizontal = 16.dp)) }
+                            Press({ model.rate(title, part, again = true) }, Modifier.height(40.dp), Modifier.heightIn(min = 40.dp), Corner.panel, color = look.neutral) { Label(stringResource(R.string.rate_again), Type.label, Modifier.padding(horizontal = 16.dp)) }
                         }
                     }
                     items(history, { "rating ${it.id}" }) { entry ->
                         val day = LocalDate.ofEpochDay(entry.day)
-                        LineRow(Modifier.animateItem().padding(start = 16.dp).pressRow { model.rate(title, null, entry) }) {
+                        LineRow(Modifier.animateItem().padding(start = 16.dp).pressRow { model.rate(title, part, entry) }) {
                             Label(when_(day, today), Type.body, Modifier.weight(1f))
                             entry.score?.let { Number(it, Type.medium) }
                         }
                     }
                 }
-                item("about") { About(title, title.kind == Kind.Film && history.isEmpty()) }
+                item("about") { About(title, part, overview.seasonScores(title.id), title.kind == Kind.Film && history.isEmpty()) }
             }
         }
         val top = 36.dp + LocalEdge.current.top
@@ -160,7 +163,7 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null) {
         // Material's menus open from the corner of their button.
         AnimatedVisibility(
             menu, Modifier.align(Alignment.TopEnd).padding(top = top + 56.dp, end = 16.dp), scaleIn(Motion.press(), 0.8f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
-        ) { Menu(model, title, upNext, behind, Modifier, { writing = true }) { menu = false } }
+        ) { Menu(model, title, part, upNext, behind, Modifier, { writing = true }) { menu = false } }
     }
 }
 
@@ -176,7 +179,7 @@ fun Round(icon: Int, label: String, behind: Behind, modifier: Modifier, onClick:
 }
 
 @Composable
-private fun Menu(model: AppModel, title: Title, upNext: Part?, behind: Behind, modifier: Modifier, onWrite: () -> Unit, onClose: () -> Unit) {
+private fun Menu(model: AppModel, title: Title, part: Part?, upNext: Part?, behind: Behind, modifier: Modifier, onWrite: () -> Unit, onClose: () -> Unit) {
     val look = LocalLook.current
     val overview = model.overview
     val shadow = Shadow(16.dp, Black.copy(alpha = 0.14f), offset = DpOffset(0.dp, 4.dp))
@@ -195,8 +198,8 @@ private fun Menu(model: AppModel, title: Title, upNext: Part?, behind: Behind, m
         if (model.saved(title.id)) entry(R.drawable.ic_library, R.string.show_in_library) { model.showsLater = overview.wish(title.id) != null; model.choose(Tab.Library) }
         if (overview.wish(title.id) != null) entry(R.drawable.ic_edit, R.string.write_reason, onWrite)
         if (upNext != null) entry(R.drawable.ic_done, R.string.next_seen) { model.tick(title, upNext) }
-        if (overview.score(title.id) != null) entry(R.drawable.ic_add, R.string.rate_again) { model.rate(title, again = true) }
-        if (overview.score(title.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title) }
+        if (overview.score(title.id, part?.id) != null) entry(R.drawable.ic_add, R.string.rate_again) { model.rate(title, part, again = true) }
+        if (overview.score(title.id, part?.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title, part) }
         if (model.saved(title.id)) entry(R.drawable.ic_delete, R.string.remove_title) { model.remove(title) }
         entry(R.drawable.ic_search, R.string.look_up_again) { model.refresh(title.id, true) }
     }
@@ -215,7 +218,7 @@ private fun Reason(note: String, writing: Boolean, onWrite: () -> Unit, onDone: 
 }
 
 @Composable
-private fun Hero(model: AppModel, title: Title, season: Int, from: String?) {
+private fun Hero(model: AppModel, title: Title, part: Part?, from: String?) {
     val behind = rememberBehind()
     val height = 440.dp + LocalEdge.current.top
     BoxWithConstraints(Modifier.shared(from?.let { "$it ${title.id}" }, 0.dp).fillMaxWidth().height(height)) {
@@ -226,10 +229,10 @@ private fun Hero(model: AppModel, title: Title, season: Int, from: String?) {
                 val side = maxOf(512.dp, wide, height)
                 Picture(title.picture, title.name, Modifier.standing(side))
             } else {
-                Picture(title.picture, title.name, Modifier.fillMaxSize())
+                Crossfade(part?.picture ?: title.picture, animationSpec = Moves.grow()) { Picture(it, title.name, Modifier.fillMaxSize()) }
             }
         }
-        Panel(model, title, season, behind)
+        Panel(model, title, part, behind)
     }
 }
 
@@ -241,22 +244,24 @@ private fun Modifier.standing(side: Dp): Modifier = layout { measurable, place -
 }
 
 @Composable
-private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: Behind) {
+private fun BoxScope.Panel(model: AppModel, title: Title, part: Part?, behind: Behind) {
     val look = LocalLook.current
     val overview = model.overview
     val today = model.today()
-    val score = overview.score(title.id)
-    val (seen, total) = if (title.kind == Kind.Series) overview.progress(title, season) else 0 to 0
-    val sofar = seen > 0 && title.kind == Kind.Series
+    val score = overview.score(title.id, part?.id)
+    val (seen, total) = if (part != null) overview.progress(title, part.season) else 0 to 0
+    val sofar = seen > 0
+    val year = part?.released?.let { "${LocalDate.ofEpochDay(it).year}" }
+    val line = if (sofar) progressText(seen, total) else if (part != null && year != null && title.seasonNumbers.size > 1) stringResource(R.string.season_year, part.season, year) else underline(title, overview)
     Box(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().heightIn(min = 152.dp).glass(behind, look.panel, Soft(Corner.panel)) { if (score != null) panelGlow(score, look.dark) }) {
         Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 16.dp, bottom = 16.dp)) {
             Label(title.name, Type.title, Modifier.padding(end = if (score != null) 96.dp else 4.dp).semantics { heading() })
             Gap(2)
-            Label(if (sofar) progressText(seen, total) else underline(title, model.overview), Type.labelMedium, Modifier.padding(end = if (score != null) 96.dp else 4.dp))
+            Label(line, Type.labelMedium, Modifier.padding(end = if (score != null) 96.dp else 4.dp))
             Box(Modifier.height(18.dp)) { if (sofar) Wave(seen.toFloat() / total, Modifier.padding(top = 4.dp).width(200.dp)) }
             if (score != null) {
                 Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                    val entry = overview.history(title.id).first()
+                    val entry = overview.history(title.id, part?.id).first()
                     val day = LocalDate.ofEpochDay(entry.day)
                     val words = when (day) {
                         today -> stringResource(R.string.rated_today)
@@ -264,14 +269,14 @@ private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: B
                         else -> stringResource(R.string.rated_on, shortDate(day, today))
                     }
                     Label(entry.note.ifBlank { words }, Type.caption, Modifier.weight(1f), lines = 2)
-                    TintButton(stringResource(R.string.change), { model.rate(title) })
+                    TintButton(stringResource(R.string.change), { model.rate(title, part, entry) })
                 }
             } else {
-                Choices(model, title, outOn(title, today))
+                Choices(model, title, part, outOn(if (part == null) title else title.copy(released = part.released), today))
             }
         }
         if (score != null) {
-            Press({ model.rate(title) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) {
+            Press({ model.rate(title, part, overview.history(title.id, part?.id).first()) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) {
                 AnimatedContent(score, transitionSpec = { Moves.roll(targetState > initialState) using SizeTransform(false) }) { Label(shown(it), Type.panel.fixed(1.1f), Modifier.padding(horizontal = 12.dp)) }
             }
         }
@@ -280,18 +285,18 @@ private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: B
 
 /** Without a score: keep it, tick it off, or rate it. What isn't out yet can only be kept. */
 @Composable
-private fun Choices(model: AppModel, title: Title, out: String?) {
+private fun Choices(model: AppModel, title: Title, part: Part?, out: String?) {
     val overview = model.overview
     val view = LocalView.current
     BoxWithConstraints {
         val gap = if (maxWidth < 320.dp) 8.dp else 16.dp
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
-                val seen = overview.latest(title.id)?.let { it.score == null } == true
+                val seen = overview.latest(title.id, part?.id)?.let { it.score == null } == true
                 GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { view.toggle(overview.wish(title.id) == null); model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
-                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { view.toggle(!seen); model.tick(title) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
+                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { view.toggle(!seen); model.tick(title, part) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
             }
-            if (out == null) TintButton(stringResource(R.string.rate), { model.rate(title) }) else Label(out, Type.labelMedium, Modifier.padding(end = 4.dp))
+            if (out == null) TintButton(stringResource(R.string.rate), { model.rate(title, part) }) else Label(out, Type.labelMedium, Modifier.padding(end = 4.dp))
         }
     }
 }
@@ -332,26 +337,28 @@ private fun EpisodesTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Un
                         Glyph(R.drawable.ic_down, Modifier.size(20.dp))
                     }
                 }
-                if (open) SeasonMenu(seasons, season, { open = false }) { open = false; view.choose(); onChoose(it) }
+                SeasonMenu(open, seasons, season, { open = false }) { open = false; view.choose(); onChoose(it) }
             }
         }
     }
 }
 
-@Composable
-private fun seasonName(season: Int): String = if (season == 0) stringResource(R.string.specials) else stringResource(R.string.season, season)
-
 /** It floats in a window of its own, where nothing lies behind that could be blurred, so it is plain. */
 @Composable
-private fun SeasonMenu(seasons: List<Int>, season: Int, onClose: () -> Unit, onChoose: (Int) -> Unit) {
+private fun SeasonMenu(open: Boolean, seasons: List<Int>, season: Int, onClose: () -> Unit, onChoose: (Int) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
     val shadow = Shadow(16.dp, Black.copy(alpha = 0.14f), offset = DpOffset(0.dp, 4.dp))
-    Popup(Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    val state = remember { MutableTransitionState(false) }
+    state.targetState = open
+    if (state.isIdle && !state.currentState && !open) return
+    Popup(Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) { AnimatedVisibility(
+        state, Modifier.padding(24.dp).offset(x = 24.dp, y = (-24).dp), scaleIn(Motion.press(), 0.7f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
+    ) {
         Column(Modifier.dropShadow(Soft(Corner.panel), shadow).background(look.raised, Soft(Corner.panel)).hairline(Soft(Corner.panel), look.hairline).width(168.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
             seasons.forEach { Press({ onChoose(it) }, Modifier.fillMaxWidth(), Modifier.fillMaxWidth().heightIn(min = 48.dp), color = if (it == season) tint.container else Color.Transparent, selected = it == season) { Label(seasonName(it), Type.bodyMedium, color = if (it == season) tint.onContainer else look.text) } }
         }
-    }
+    } }
 }
 
 /** Seen episodes show their score, the next one the button; swiping to the left ticks one off. */
@@ -389,24 +396,28 @@ private fun EpisodeRow(model: AppModel, title: Title, part: Part, next: Boolean,
 private fun DetailTitle(text: String, first: Boolean) = SectionTitle(text, Modifier.padding(start = 16.dp, top = if (first) 26.dp else 24.dp, end = 16.dp, bottom = 10.dp))
 
 @Composable
-private fun About(title: Title, first: Boolean) {
-    val released = title.released?.let { longDate(LocalDate.ofEpochDay(it)) } ?: title.year?.toString()
+private fun About(title: Title, season: Part?, scores: List<Int>, first: Boolean) {
+    val date = if (season != null) season.released ?: title.released.takeIf { title.seasonNumbers.first() == season.season } else title.released
+    val released = date?.let { longDate(LocalDate.ofEpochDay(it)) } ?: if (season == null || title.seasonNumbers.size == 1) title.year?.toString() else null
+    val text = title.seasons.find { it.number == season?.season }?.about?.ifBlank { null } ?: title.about
     val rows = listOf(
         when (title.kind) {
             Kind.Music -> R.string.label to title.label
             Kind.Film -> R.string.director to title.by
             Kind.Series -> R.string.network to title.by
         },
-        R.string.length to lengthOf(title).orEmpty(), R.string.released to released.orEmpty(),
+        R.string.length to (if (season == null) lengthOf(title) else lengthOf(title, season.season)).orEmpty(), R.string.released to released.orEmpty(),
+        // The library shows a series with the average of its seasons.
+        R.string.all_seasons to if (scores.size > 1) stringResource(R.string.on_average, shown(Math.round(scores.average()).toInt())) else "",
     ).filter { it.second.isNotBlank() }
-    if (title.about.isBlank() && rows.isEmpty()) return
+    if (text.isBlank() && rows.isEmpty()) return
     Column {
         DetailTitle(stringResource(R.string.about), first)
-        if (title.about.isNotBlank()) Label(title.about, Type.body, Modifier.padding(end = 16.dp, start = 16.dp, bottom = 12.dp), lines = Int.MAX_VALUE)
-        rows.forEach { (name, text) ->
+        if (text.isNotBlank()) Label(text, Type.body, Modifier.padding(end = 16.dp, start = 16.dp, bottom = 12.dp), lines = Int.MAX_VALUE)
+        rows.forEach { (name, words) ->
             LineRow(Modifier.padding(start = 16.dp).semantics(mergeDescendants = true) { }) {
                 Label(stringResource(name), Type.body, Modifier.width(112.dp), LocalLook.current.muted)
-                Label(text, Type.body, Modifier.weight(1f))
+                Label(words, Type.body, Modifier.weight(1f))
             }
         }
     }

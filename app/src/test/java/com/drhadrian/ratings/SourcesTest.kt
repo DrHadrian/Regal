@@ -87,12 +87,12 @@ class SourcesTest {
     fun `a series from TVmaze comes with its episodes, without specials`() = runBlocking {
         answer = { path ->
             val show = """"id":82,"name":"Shift","premiered":"2024-10-09","summary":"<p>Three <b>keepers</b> &amp; a lamp.</p>","image":{"medium":"m","original":"o"},"network":null,"webChannel":{"id":1,"name":"Kanal"}"""
-            json(if (path == "/search/shows") """[{"score":0.9,"show":{$show}}]""" else """{$show,"_embedded":{"episodes":[{"id":1,"name":"Lamp","season":1,"number":1,"airdate":"2024-10-09","image":{"medium":"e"}},{"id":2,"name":"Behind","season":1,"number":null,"airdate":""},{"id":3,"name":"Fog","season":1,"number":2,"airdate":"","image":null}]}}""")
+            json(if (path == "/search/shows") """[{"score":0.9,"show":{$show}}]""" else """{$show,"_embedded":{"seasons":[{"id":9,"number":1,"name":"","episodeOrder":8,"premiereDate":"2024-10-09","image":{"medium":"sm","original":"so"},"summary":"<p>The first.</p>"}],"episodes":[{"id":1,"name":"Lamp","season":1,"number":1,"airdate":"2024-10-09","image":{"medium":"e"}},{"id":2,"name":"Behind","season":1,"number":null,"airdate":""},{"id":3,"name":"Fog","season":1,"number":2,"airdate":"","image":null}]}}""")
         }
         val source = TvMaze(web, base, 1)
         val found = source.search("shift").single()
         assertEquals(Title("tvmaze:82", Kind.Series, "Shift", "Kanal", 2024, day("2024-10-09"), about = "Three keepers & a lamp.", picture = "o"), found)
-        assertEquals(listOf(Part("1", "Lamp", 1, 1, "e", day("2024-10-09")), Part("3", "Fog", 2, 1)), source.details(found.copy(seed = Seed(1.0, 2.0, 3.0))).also { assertEquals(Seed(1.0, 2.0, 3.0), it.seed) }.parts)
+        assertEquals(listOf(Part("1", "Lamp", 1, 1, "e", day("2024-10-09")), Part("3", "Fog", 2, 1)), source.details(found.copy(seed = Seed(1.0, 2.0, 3.0))).also { assertEquals(Seed(1.0, 2.0, 3.0) to listOf(Season(1, "so", day("2024-10-09"), "The first.")), it.seed to it.seasons) }.parts)
     }
 
     @Test

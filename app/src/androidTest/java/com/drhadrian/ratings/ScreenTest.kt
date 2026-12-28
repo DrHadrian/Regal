@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -79,7 +80,7 @@ class ScreenTest {
     private val titles = listOf(
         title("tide", Kind.Music, "Low Tide Radio", "Mara Veld", 2025, 37, parts("tide", 1, "Harbour Lights Off", "Low Tide Radio", "Mostly Weather", "Your Coat, My Chair", "Eastbound", "Salt in the Amp", "Small Hours FM", "Signal Lost"), "2025-04-04", "Pier Nine", "Eight songs recorded in a harbour office over one winter, mostly at night, with the window open."),
         title("north", Kind.Film, "North of Quiet", "Sana Holm", 2025, 117, released = "2025-02-20", about = "Two sisters keep a weather station running through a winter without sun, and stop telling each other what they hear outside."),
-        title("light", Kind.Series, "Lighthouse Shift", "Kanal Nord", 2024, parts = shift, released = "2024-10-09", about = "Three keepers share a lighthouse that nobody has ordered them to leave. Every episode is one shift."),
+        title("light", Kind.Series, "Lighthouse Shift", "Kanal Nord", 2024, parts = shift, released = "2024-10-09", about = "Three keepers share a lighthouse that nobody has ordered them to leave. Every episode is one shift.").copy(seasons = listOf(Season(1, cover("ferry"), day("2023-10-11"), "The first winter, before the lamp was theirs."), Season(2, null, day("2024-10-09")))),
         title("ferry", Kind.Series, "Ferrymen", year = 2025, parts = parts("ferry", 1, "First Boat", "Slack Water", "Spring Tide", "Low Water", "Drift", "Landing")),
         title("salt", Kind.Music, "Salt Year", "Ada Morrow"), title("suns", Kind.Music, "Paper Suns", "The Okay Hours"), title("june", Kind.Music, "June, Repeating", "Ada Morrow"), title("glass", Kind.Music, "Glasshouse", "Nora Finch"),
         title("platform", Kind.Film, "The Long Platform", year = 2023), title("field", Kind.Music, "Field Notes", "Ilse Brandt"), title("halo", Kind.Music, "Halogen", "Tor Linde"), title("room", Kind.Series, "Room Eleven", year = 2022),
@@ -100,7 +101,7 @@ class ScreenTest {
         val entries = listOf(
             entry("2026-03-03", "north", 88), entry("2026-05-06", "tide", 79), entry("2026-11-10", "light", null, part = "light28"), entry("2026-11-28", "tide", 87, "Sounds like the last ferry home."),
             entry("2026-12-02", "room", 31, "Gave up halfway."), entry("2026-12-05", "june", 94, "Third time this month."), entry("2026-12-08", "field", 72), entry("2026-12-12", "glass", 75), entry("2026-12-12", "bus", 80), entry("2026-12-12", "platform", 76),
-            entry("2026-12-10", "ferry", 73, part = "ferry11"), entry("2026-12-13", "ferry", null, part = "ferry12"), entry("2026-12-16", "glass", 79), entry("2026-12-19", "light", 81, "Gets good once the lamp goes out."),
+            entry("2026-12-10", "ferry", 73, part = "ferry11"), entry("2026-12-13", "ferry", null, part = "ferry12"), entry("2026-12-16", "glass", 79), entry("2026-12-19", "light", 81, "Gets good once the lamp goes out.", seasonId(2)), entry("2026-01-19", "light", 74, part = seasonId(1)),
             entry("2026-12-20", "tide", 84, part = "tide11"), entry("2026-12-20", "tide", 96, part = "tide12"), entry("2026-12-20", "tide", 71, part = "tide13"), entry("2026-12-20", "tide", null, part = "tide15"),
             entry("2026-12-22", "halo", 61), entry("2026-12-24", "kitchen", 70), entry("2026-12-24", "north", 92, "Watched with the lights off. Nobody said a word until the credits were over."),
             entry("2026-12-26", "suns", 84, "Side two is where it gets good. The first half takes its time, but it earns it."), entry("2026-12-27", "salt", null),
@@ -212,7 +213,7 @@ class ScreenTest {
         screen.onNodeWithContentDescription("28 Nov. Change the day").performClick()
         screen.onNodeWithText("Yesterday").performClick()
         shot("rating-card-yesterday")
-        screen.onNodeWithContentDescription("Sounds like the last ferry home. Change the note").performClick()
+        screen.onNodeWithContentDescription("Change the note, Sounds like the last ferry home.").performClick()
         screen.onNodeWithContentDescription("A line about it").performTextReplacement("Better at night")
         shot("rating-card-note")
         screen.onNodeWithContentDescription("A line about it").performImeAction()
@@ -232,6 +233,39 @@ class ScreenTest {
         shot("rating-card-again")
         screen.onNodeWithText("Save new rating").performClick()
         assertEquals(3, model.overview.history("tide").size)
+    }
+
+    @Test
+    fun seasonsAreOneByOne() {
+        val model = show()
+        screen.runOnIdle { model.open(titles[2]) }
+        halfway("season-menu-opens", 120) { screen.onNodeWithText("Season 2").performClick() }
+        shot("season-menu")
+        screen.onNodeWithText("Season 1").performClick()
+        shot("season-one")
+        screen.onNodeWithContentDescription("Your score, 7.4. Change it").performClick()
+        screen.onNodeWithContentDescription("Your score for Lighthouse Shift, season 1").assertExists()
+        tap("One tenth higher")
+        screen.onNodeWithText("Save change").performClick()
+        screen.waitForIdle()
+        assertEquals(listOf(75, 81, 78), listOf(model.overview.score("light", seasonId(1)), model.overview.score("light", seasonId(2)), model.overview.score("light")))
+    }
+
+    @Test
+    fun theSelectionFollowsTheFinger() {
+        val model = show()
+        val home = screen.onNodeWithContentDescription("Home")
+        home.performTouchInput { down(center); moveBy(Offset(30 * density, 0f)); repeat(9) { moveBy(Offset(20 * density, 0f), 30) } }
+        shot("follow-bar")
+        assertEquals("nothing is chosen before letting go", Tab.Home, model.tab)
+        home.performTouchInput { up() }
+        screen.waitForIdle()
+        assertEquals(Tab.Diary, model.tab)
+        tap("Library")
+        screen.onNodeWithText("All").performTouchInput { swipe(center, center.copy(x = center.x + 100 * density), 400) }
+        shot("follow-filter")
+        screen.onNodeWithText("Low Tide Radio").assertExists()
+        assertEquals(0, screen.onAllNodesWithText("North of Quiet").fetchSemanticsNodes().size)
     }
 
     /** Stops in the middle of a movement and takes a picture. */

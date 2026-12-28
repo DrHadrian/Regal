@@ -99,7 +99,7 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
     val part = row.part
     val from = "diary ${row.single.id}"
     if (row.group) {
-        val count = pluralStringResource(if (title.kind == Kind.Music) R.plurals.tracks else R.plurals.episodes, row.entries.size, row.entries.size)
+        val count = pluralStringResource(if (title.kind == Kind.Music) R.plurals.tracks else if (part?.isSeason == true) R.plurals.seasons else R.plurals.episodes, row.entries.size, row.entries.size)
         DiaryRow(
             title.picture, title.name, if (score == null) count else stringResource(R.string.average, count, shown(score)), "", {}, date, showDate, true,
             parts = { row.entries.forEach { (entry, one) -> PartLine(model, title, one, entry) } },
@@ -107,12 +107,13 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
     } else {
         val second = when {
             part == null && score == null && title.kind != Kind.Film -> stringResource(R.string.finished, kindName(title.kind))
+            part?.isSeason == true -> if (score == null) stringResource(R.string.finished, seasonName(part.season)) else stringResource(R.string.series_season, part.season)
             part == null -> underline(title, model.overview)
             title.kind == Kind.Series -> stringResource(R.string.of_series, title.name, part.number)
             else -> title.name
         }
-        DiaryRow(title.picture, part?.let { nameOf(it) } ?: title.name, second, row.single.note, { model.open(title, from) }, date, showDate, shared = "$from ${title.id}") {
-            ScoreOrCircle(part?.name ?: title.name, score) { model.rate(title, part, row.single) }
+        DiaryRow(part?.takeIf { it.isSeason }?.picture ?: title.picture, part?.takeIf { !it.isSeason }?.let { nameOf(it) } ?: title.name, second, row.single.note, { model.open(title, from, part?.season?.takeIf { title.kind == Kind.Series }) }, date, showDate, shared = "$from ${title.id}") {
+            ScoreOrCircle(aboutName(title, part), score) { model.rate(title, part, row.single) }
         }
     }
 }

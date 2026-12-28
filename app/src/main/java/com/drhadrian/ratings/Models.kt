@@ -27,7 +27,18 @@ data class Part(
     val season: Int = 0,
     val picture: String? = null,
     val released: Long? = null,
-)
+) {
+    /** A whole season is rated like an episode or a track: it is a part, too. */
+    val isSeason: Boolean get() = isSeason(id)
+}
+
+private const val SEASON = "season "
+fun seasonId(number: Int): String = "$SEASON$number"
+fun isSeason(part: String?): Boolean = part != null && part.startsWith(SEASON)
+
+/** What is known of a season besides its episodes. */
+@Serializable
+data class Season(val number: Int, val picture: String? = null, val released: Long? = null, val about: String = "")
 
 /** An album, a film or a series. */
 @Serializable
@@ -44,12 +55,20 @@ data class Title(
     val about: String = "",
     val picture: String? = null,
     val parts: List<Part> = emptyList(),
+    val seasons: List<Season> = emptyList(),
     /** The day its details were looked up; 0 means never. */
     val checked: Long = 0,
     /** What the page of this title takes its tint from. */
     val seed: Seed? = null,
 ) {
-    fun part(id: String?): Part? = if (id == null) null else parts.find { it.id == id }
+    fun part(id: String?): Part? = if (id == null) null else if (isSeason(id)) id.removePrefix(SEASON).toIntOrNull()?.let(::season) else parts.find { it.id == id }
+
+    /** The numbers of its seasons. A series whose episodes aren't known yet has one. */
+    val seasonNumbers: List<Int> get() = parts.map { it.season }.distinct().ifEmpty { listOf(1) }
+
+    fun season(number: Int): Part = seasons.find { it.number == number }.let { known ->
+        Part(seasonId(number), "", 0, number, known?.picture, known?.released ?: parts.firstOrNull { it.season == number }?.released)
+    }
 }
 
 /** One thing watched or heard on one day, with or without a score. */
@@ -76,6 +95,19 @@ data class Library(
 ) {
     /** Adds the title, or brings it up to date. */
     fun with(title: Title): Library = if (titles.any { it.id == title.id }) copy(titles = titles.map { if (it.id == title.id) title else it }) else copy(titles = titles + title)
+
+    /** Series used to be rated as a whole. Such a score belongs to the season that was watched then. */
+    fun seasoned(): Library {
+        val series = titles.filter { it.kind == Kind.Series }.associateBy { it.id }
+        return if (entries.none { it.part == null && it.title in series }) this else copy(
+            entries = entries.map { entry ->
+                val title = series[entry.title]
+                if (title == null || entry.part != null) return@map entry
+                val watched = entries.filter { it.title == title.id && it.day <= entry.day }.mapNotNull { title.part(it.part)?.season }
+                entry.copy(part = seasonId(watched.maxOrNull() ?: title.seasonNumbers.first()))
+            },
+        )
+    }
 
     /** Nothing stays that nobody asked for: titles without an entry and without a wish go. */
     fun tidied(): Library {

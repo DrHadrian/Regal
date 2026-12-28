@@ -100,18 +100,38 @@ class LogicTest {
         assertEquals("Dawn", one.next.name)
         assertEquals("counted in its season", 1 to 3, one.seen to one.total)
         assertEquals("the last one isn't out", emptyList<Watching>(), of(Entry(1, "s", "s3", day(1))).watching(today))
-        assertEquals("a score for the whole doesn't end it", 1, of(Entry(1, "s", "s1", day(3)), Entry(2, "s", null, day(1), 80)).watching(today).size)
-        assertEquals("ticked off", 0, of(Entry(1, "s", "s1", day(3)), Entry(2, "s", null, day(1))).watching(today).size)
-        assertEquals("and begun again", 1, of(Entry(1, "s", null, day(3)), Entry(2, "s", "s1", day(1))).watching(today).size)
+        assertEquals("a score for its season doesn't end it", "Fog", of(Entry(1, "s", "s1", day(3)), Entry(2, "s", seasonId(1), day(1), 80)).watching(today).single().next.name)
+        assertEquals("ticked off", 0, of(Entry(1, "s", "s1", day(3)), Entry(2, "s", seasonId(1), day(1)), Entry(3, "s", seasonId(2), day(1))).watching(today).size)
+        assertEquals("one season done, the next one begun", "Dawn", of(Entry(1, "s", seasonId(1), day(3)), Entry(2, "s", "s2", day(1))).watching(today).single().next.name)
+    }
+
+    @Test
+    fun `seasons are rated one by one, and the series has their average`() {
+        val overview = of(Entry(1, "s", seasonId(1), day(9), 70), Entry(2, "s", seasonId(2), day(3), 60), Entry(3, "s", seasonId(2), day(1), 85), Entry(4, "s", "s1", day(9), 10))
+        assertEquals(listOf(70, 85, 78), listOf(overview.score("s", seasonId(1)), overview.score("s", seasonId(2)), overview.score("s")))
+        assertEquals(listOf(85, 60), overview.history("s", seasonId(2)).map { it.score })
+        assertEquals(2, overview.lastSeason(series))
+        assertEquals("its own row, not among the episodes", listOf(1, 1, 1, 1), overview.diary.map { it.entries.size })
+        assertEquals("Shift", of(Entry(1, "s", seasonId(1), day(1), 80)).neighbours(90, Key("a")).first?.name)
+        val season = series.copy(seasons = listOf(Season(2, "poster", 500, "About two"))).part(seasonId(2))!!
+        assertEquals(listOf<Any?>("poster", 500L, 2, true), listOf(season.picture, season.released, season.season, season.isSeason))
+    }
+
+    @Test
+    fun `old scores for a whole series go to the season that was watched`() {
+        val old = Library(listOf(film, series), listOf(Entry(1, "f", day = 5, score = 50), Entry(2, "s", "s2", 5), Entry(3, "s", null, 6, 80), Entry(4, "s", null, 2, 70)))
+        assertEquals(listOf(null, "s2", seasonId(2), seasonId(1)), old.seasoned().entries.map { it.part })
+        assertEquals("only once", old.seasoned(), old.seasoned().seasoned())
     }
 
     @Test
     fun `what was finished lately and has no score is suggested`() {
-        assertEquals("f", of(Entry(1, "f", day = day(1))).unrated(today)?.first?.id)
+        assertEquals("f", of(Entry(1, "f", day = day(1))).unrated(today)?.title?.id)
         assertNull("too long ago", of(Entry(1, "f", day = day(20))).unrated(today))
         assertNull("rated", of(Entry(1, "f", day = day(3), score = 80), Entry(2, "f", day = day(1))).unrated(today))
         assertNull("one track isn't the album", of(Entry(1, "a", "a2", day(1))).unrated(today))
-        assertEquals("all tracks are", "a", of(Entry(1, "a", "a1", day(1)), Entry(2, "a", "a2", day(1))).unrated(today)?.first?.id)
+        assertEquals("the last episode ends its season", seasonId(1), of(Entry(1, "s", "s1", day(1))).unrated(today)?.part?.id)
+        assertEquals("all tracks are", "a", of(Entry(1, "a", "a1", day(1)), Entry(2, "a", "a2", day(1))).unrated(today)?.title?.id)
     }
 
     @Test

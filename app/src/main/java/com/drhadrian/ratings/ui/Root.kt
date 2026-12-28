@@ -229,6 +229,6 @@ private fun TabPage(model: AppModel, tab: Tab) = when (tab) {
 
 @Composable
 private fun PageOf(model: AppModel, page: Page) = when (page) {
-    is Page.Of -> model.known(page.id)?.let { DetailScreen(model, it, page.from) } ?: Unit
+    is Page.Of -> model.known(page.id)?.let { DetailScreen(model, it, page.from, page.season) } ?: Unit
     Page.About -> AboutScreen(model::back)
 }

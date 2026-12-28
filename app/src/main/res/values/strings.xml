@@ -49,6 +49,12 @@
     <string name="season">Season %1$d</string>
     <string name="specials">Specials</string>
     <string name="series_season">Series, season %1$d</string>
+    <!-- Lighthouse Shift, season 2 -->
+    <string name="title_season">%1$s, season %2$d</string>
+    <!-- Season 2, 2025 -->
+    <string name="season_year">Season %1$d, %2$s</string>
+    <string name="all_seasons">All seasons</string>
+    <string name="on_average">%1$s on average</string>
     <!-- Film, in Later -->
     <string name="in_later">%1$s, in Later</string>
     <!-- Lighthouse Shift, episode 3 -->
@@ -84,7 +90,7 @@
     <string name="first_score">Your first score</string>
     <string name="change_day">%1$s. Change the day</string>
     <string name="add_note">Add a note</string>
-    <string name="change_note">%1$s. Change the note</string>
+    <string name="change_note">Change the note, %1$s</string>
     <string name="note_hint">A line about it</string>
     <string name="lower">One tenth lower</string>
     <string name="higher">One tenth higher</string>
