@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -131,7 +132,7 @@ class ScreenTest {
         Thread.sleep(500)
         screen.waitForIdle()
         val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        val picture = screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        val picture = screen.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
         File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -276,7 +277,7 @@ class ScreenTest {
         screen.mainClock.advanceTimeBy(after)
         Thread.sleep(300)
         val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         screen.mainClock.autoAdvance = true
         screen.waitForIdle()
     }

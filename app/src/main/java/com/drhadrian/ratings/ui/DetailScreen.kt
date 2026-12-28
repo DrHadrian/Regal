@@ -369,7 +369,9 @@ private fun EpisodeRow(model: AppModel, title: Title, part: Part, next: Boolean,
     val score = model.overview.score(title.id, part.id)
     val out = part.isOut(today)
     val released = part.released
-    Swiped(stringResource(R.string.seen), { model.tick(title, part) }, enabled = out && !seen) {
+    // Whoever ticked off the whole season has seen this one, too.
+    val known = seen || model.overview.done(title, part.season)
+    Swiped(stringResource(R.string.seen), { model.tick(title, part) }, enabled = out && !known) {
         val row = if (out) Modifier.pressRow { model.rate(title, part) } else Modifier
         Row(row.fillMaxWidth().padding(start = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Picture(part.picture ?: title.picture, part.name, Modifier.size(100.dp, 56.dp), Corner.inPanel)
@@ -378,7 +380,7 @@ private fun EpisodeRow(model: AppModel, title: Title, part: Part, next: Boolean,
                     Label(nameOf(part), Type.bodyMedium)
                     Label(
                         when {
-                            seen -> stringResource(R.string.seen)
+                            known -> stringResource(R.string.seen)
                             !out && released != null -> stringResource(R.string.out, shortDate(LocalDate.ofEpochDay(released), today))
                             next -> stringResource(R.string.up_next)
                             else -> stringResource(R.string.not_seen)

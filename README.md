@@ -7,7 +7,8 @@ The repository still has the name of the app that was here before, Regal; its la
 - **Search:** albums, films and series from open databases; the plus button opens it ready to type
 - **Diary:** what you watched and heard and when, as a list or a calendar
 - **Library:** everything rated, and *Later* for what you want to see or hear
-- **Rating card:** type, slide or step to a score between two titles you know; swipe down or press Save
+- **Rating card:** type, slide or step to a score between two titles you know; swipe down or press Save. *Change* corrects a rating, *Rate again* adds one next to it
+- **Series** are rated season by season; the library shows their average
 
 Everything stays on the phone. Android's own backup keeps `ratings.json`; pictures are loaded again. Android 12 or newer.
 
@@ -43,7 +44,7 @@ The look follows the design system of the project. `ui/Colors.kt`, `ui/Theme.kt`
 
 ## Tests
 
-`./gradlew testDebugUnitTest lintDebug` runs on every push. The screens run on an emulator on the default branch, for releases, by hand, or when a commit message contains `[screens]`; pictures and results go to the `ci-results` branch. `[live]` also asks the real databases.
+`./gradlew testDebugUnitTest lintDebug` runs on every push. The screens run on three emulators side by side on the default branch, for releases, by hand, or when a commit message contains `[screens]`; pictures and results go to the `ci-results` branch. `[live]` also asks the real databases.
 
 ## Releasing
 
