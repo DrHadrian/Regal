@@ -48,7 +48,7 @@ object Moves {
     }
 
     /** The page grows out of the picture that was pressed, and goes back into it. Only one of the two is ever half clear, so their texts don't mix. */
-    fun growOut(deeper: Boolean): ContentTransform = if (deeper) fadeIn(tween(160, 90)) togetherWith fadeOut(tween(50, 250)) else EnterTransition.None togetherWith fadeOut(tween(110))
+    fun growOut(deeper: Boolean): ContentTransform = if (deeper) fadeIn(tween(90, 60)) togetherWith fadeOut(tween(50, 250)) else EnterTransition.None togetherWith fadeOut(tween(110))
 
     /** A number that went up comes from below. */
     fun roll(up: Boolean): ContentTransform =

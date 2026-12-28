@@ -211,6 +211,7 @@ class ScreenTest {
         Thread.sleep(800)
         screen.onNodeWithContentDescription("28 Nov. Change the day").performClick()
         screen.onNodeWithText("Yesterday").performClick()
+        shot("rating-card-yesterday")
         screen.onNodeWithContentDescription("Sounds like the last ferry home. Change the note").performClick()
         screen.onNodeWithContentDescription("A line about it").performTextReplacement("Better at night")
         shot("rating-card-note")

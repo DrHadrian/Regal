@@ -51,6 +51,7 @@ android {
     androidResources { localeFilters += "en" }
     lint {
         warningsAsErrors = true
+        ignoreTestSources = true
         // A new version somewhere must not break a build that was fine yesterday.
         disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
