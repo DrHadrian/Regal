@@ -39,7 +39,8 @@ jobs:
         run: ./gradlew --continue testDebugUnitTest lintDebug assembleDebug compileDebugAndroidTestKotlin
       - name: What the real databases said
         if: always() && env.LIVE == 'true'
-        run: grep -rhoE 'LIVE [a-z]+: .*' app/build/test-results/testDebugUnitTest/*LiveTest.xml || true
+        run: |
+          grep -rhoE 'LIVE [a-z]+: .*' app/build/test-results/testDebugUnitTest/*LiveTest.xml || true
       - name: Build the screen tests
         if: env.SCREENS == 'true'
         run: ./gradlew assembleDebugAndroidTest
