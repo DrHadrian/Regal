@@ -21,7 +21,8 @@ private val DAY_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val LONG = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
 
-fun shortDate(day: LocalDate, today: LocalDate): String = day.format(if (day.year == today.year) DAY else DAY_YEAR)
+/** The year is only told when it could be mistaken: for past days of other years, and for what is far ahead. */
+fun shortDate(day: LocalDate, today: LocalDate): String = day.format(if (day.year == today.year || day > today && day < today.plusMonths(10)) DAY else DAY_YEAR)
 fun longDate(day: LocalDate): String = day.format(LONG)
 fun weekday(day: LocalDate): String = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(3)
 fun monthName(month: YearMonth, today: LocalDate): String = month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (month.year == today.year) "" else " ${month.year}"

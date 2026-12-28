@@ -64,7 +64,7 @@ fun HomeScreen(model: AppModel) {
                 if (watching.isNotEmpty()) {
                     item("watching") {
                         Rising(0) {
-                            Group(stringResource(R.string.still_watching)) {
+                            Group(stringResource(R.string.still_watching), { model.choose(Tab.Library) }) {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     items(watching, { it.title.id }) { WatchingCard(it) { model.open(it.title) } }
                                 }

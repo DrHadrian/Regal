@@ -152,7 +152,7 @@ fun DiaryRow(
                     Label(name, Type.bodyMedium)
                     Label(second, Type.caption, color = look.muted)
                 }
-                if (group) Glyph(R.drawable.ic_down, Modifier.graphicsLayer { rotationZ = turn }, look.muted) else Box(Modifier.height(44.dp).wrapContentSize(unbounded = true)) { end() }
+                if (group) Glyph(R.drawable.ic_expand, Modifier.graphicsLayer { rotationZ = turn }, look.muted) else Box(Modifier.height(44.dp).wrapContentSize(unbounded = true)) { end() }
             }
             if (noted) {
                 val label = stringResource(if (open) R.string.shorten_note else R.string.whole_note)
@@ -213,8 +213,9 @@ private fun Day(date: LocalDate, rows: List<Happened>, selected: Boolean, ahead:
     val look = LocalLook.current
     val tint = LocalTint.current
     val spoken = (listOf(longDate(date)) + rows.map { it.title.name }).joinToString(", ")
+    if (weekAhead) return Box(modifier.height(24.dp), Alignment.TopCenter) { Label("${date.dayOfMonth}", Type.hintRegular.fixed(), Modifier.padding(top = 4.dp), look.muted) }
     val ground = if (selected) tint.container else look.page
-    Press(onClick, modifier, Modifier.fillMaxWidth().height(if (weekAhead) 24.dp else 104.dp), Corner.small, color = if (selected) tint.container else androidx.compose.ui.graphics.Color.Transparent, label = spoken, selected = selected, enabled = !ahead) {
+    Press(onClick, modifier, Modifier.fillMaxWidth().height(104.dp), Corner.small, color = if (selected) tint.container else androidx.compose.ui.graphics.Color.Transparent, label = spoken, selected = selected, enabled = !ahead) {
         val ink = if (selected) tint.onContainer else if (rows.isEmpty()) look.muted else look.text
         Label("${date.dayOfMonth}", (if (selected || rows.isNotEmpty()) Type.hint else Type.hintRegular).fixed(), Modifier.align(Alignment.TopCenter).padding(top = 4.dp), ink)
         if (rows.isEmpty()) {

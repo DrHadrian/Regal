@@ -85,11 +85,11 @@ fun Label(text: String, style: TextStyle, modifier: Modifier = Modifier, color: 
 
 /** Text in parts of a fixed size grows only up to [most] times with the phone's text size. */
 @Composable
-fun TextStyle.fixed(most: Float = 1.3f): TextStyle {
-    val scale = LocalDensity.current.fontScale
-    if (scale <= most) return this
-    val back = most / scale
-    return copy(fontSize = fontSize * back, lineHeight = lineHeight * back, letterSpacing = letterSpacing * back)
+fun TextStyle.fixed(most: Float = 1.3f): TextStyle = with(LocalDensity.current) {
+    // Android lets large text grow less than small text, so the limit is compared with what really comes out.
+    val limit = (fontSize.value * most).dp
+    if (fontSize.toDp() <= limit) return this@fixed
+    copy(fontSize = limit.toSp(), lineHeight = (lineHeight.value * most).dp.toSp(), letterSpacing = if (letterSpacing.value == 0f) letterSpacing else letterSpacing * (limit / fontSize.toDp()))
 }
 
 @Composable
@@ -178,14 +178,14 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 
 /** Optional extras are grey. A toggle that is on gets the tint. */
 @Composable
-fun GreyButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean? = null, start: Dp = 16.dp, end: Dp = 20.dp, radius: Dp = Corner.panel, label: String? = null) {
+fun GreyButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean? = null, start: Dp = 16.dp, end: Dp = 20.dp, radius: Dp = Corner.panel, label: String? = null, style: TextStyle = Type.labelMedium.fixed()) {
     val look = LocalLook.current
     val tint = LocalTint.current
     val ink = if (on == true) tint.onContainer else look.text
     Press(onClick, modifier, Modifier.heightIn(min = 48.dp), radius, color = if (on == true) tint.container else look.neutral, label = label, selected = on) {
         Row(Modifier.padding(start = start, end = end), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Glyph(icon, Modifier.size(20.dp), ink)
-            Label(text, Type.labelMedium, Modifier.weight(1f, false), ink)
+            Label(text, style, Modifier.weight(1f, false), ink)
         }
     }
 }

@@ -266,8 +266,8 @@ private fun Choices(model: AppModel, title: Title, out: String?) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
                 val seen = overview.latest(title.id)?.let { it.score == null } == true
-                GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel)
-                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { model.tick(title) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel)
+                GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
+                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { model.tick(title) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
             }
             if (out == null) TintButton(stringResource(R.string.rate), { model.rate(title) }) else Label(out, Type.labelMedium, Modifier.padding(end = 4.dp))
         }

@@ -141,20 +141,23 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind) {
                 .pointerInput(Unit) {
                     var way = 0f
                     var began = 0L
+                    var last = 0L
                     val back = {
                         dragged = false
                         scope.launch { shift.animateTo(0f, Motion.cardIn()) }
                         Unit
                     }
                     detectVerticalDragGestures(
-                        onDragStart = { way = 0f; began = System.currentTimeMillis(); dragged = true },
+                        onDragStart = { way = 0f; began = 0L; dragged = true },
                         onDragCancel = back,
                         onDragEnd = {
-                            val fast = way > 40 && way / (System.currentTimeMillis() - began).coerceAtLeast(1) > 0.6f
+                            val fast = way > 40 && way / (last - began).coerceAtLeast(1) > 0.6f
                             if (way > 120 || fast) { dragged = false; save(false) } else back()
                         },
                     ) { change, by ->
                         change.consume()
+                        if (began == 0L) began = change.previousUptimeMillis
+                        last = change.uptimeMillis
                         way += by / density.density
                         scope.launch { shift.snapTo(way.coerceAtLeast(0f)) }
                     }
