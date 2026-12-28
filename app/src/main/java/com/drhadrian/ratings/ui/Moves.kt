@@ -5,6 +5,7 @@ package com.drhadrian.ratings.ui
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
@@ -46,8 +47,8 @@ object Moves {
         return slideInHorizontally(tween(300, easing = emphasized)) { way(it) } + fadeIn(tween(210, 90)) togetherWith slideOutHorizontally(tween(300, easing = emphasized)) { -way(it) } + fadeOut(tween(90, easing = LinearEasing))
     }
 
-    /** The page grows out of the picture that was pressed; the one behind it stays until it is covered. */
-    fun growOut(): ContentTransform = fadeIn(tween(200, 60)) togetherWith fadeOut(tween(200, 160))
+    /** The page grows out of the picture that was pressed, and goes back into it. Only one of the two is ever half clear, so their texts don't mix. */
+    fun growOut(deeper: Boolean): ContentTransform = if (deeper) fadeIn(tween(160, 90)) togetherWith fadeOut(tween(50, 250)) else EnterTransition.None togetherWith fadeOut(tween(110))
 
     /** A number that went up comes from below. */
     fun roll(up: Boolean): ContentTransform =
@@ -70,7 +71,7 @@ fun Modifier.shared(key: String?, radius: Dp): Modifier {
     val corner by stage.transition.animateDp({ Moves.grow() }) { if (it == EnterExitState.Visible) radius else if (radius == 0.dp) Corner.panel else radius }
     return with(journey) {
         this@shared.sharedBounds(
-            rememberSharedContentState(key), stage, enter = fadeIn(tween(200, 60)), exit = fadeOut(tween(200, 60)), boundsTransform = { _, _ -> Moves.grow() },
+            rememberSharedContentState(key), stage, enter = fadeIn(tween(150)), exit = fadeOut(tween(150, 150)), boundsTransform = { _, _ -> Moves.grow() },
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop), clipInOverlayDuringTransition = OverlayClip(Soft(corner)),
         )
     }

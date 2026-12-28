@@ -209,7 +209,7 @@ class ScreenTest {
         assertEquals(64, model.rating!!.value)
         screen.onNodeWithContentDescription("Type your score").performImeAction()
         Thread.sleep(800)
-        screen.onNodeWithText("Today").performClick()
+        screen.onNodeWithContentDescription("28 Nov. Change the day").performClick()
         screen.onNodeWithText("Yesterday").performClick()
         screen.onNodeWithText("Add a note").performClick()
         screen.onNodeWithContentDescription("A line about it").performTextInput("Better at night")

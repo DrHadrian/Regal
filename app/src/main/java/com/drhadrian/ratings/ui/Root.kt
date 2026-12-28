@@ -194,7 +194,7 @@ private fun Pages(model: AppModel) {
                 val change = when {
                     pulled != null -> EnterTransition.None togetherWith fadeOut(tween(200))
                     initialState.depth == 0 && targetState.depth == 0 || initialState.tab != targetState.tab -> Moves.through()
-                    ((if (deeper) targetState else initialState).page as? Page.Of)?.from != null -> Moves.growOut()
+                    ((if (deeper) targetState else initialState).page as? Page.Of)?.from != null -> Moves.growOut(deeper)
                     else -> Moves.beside(deeper)
                 }
                 // The deeper page always lies on top.
