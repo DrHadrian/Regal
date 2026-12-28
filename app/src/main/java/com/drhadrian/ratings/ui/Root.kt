@@ -52,7 +52,6 @@ import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.Page
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Tab
-import com.drhadrian.ratings.ui.Moves.beside
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -196,7 +195,7 @@ private fun Pages(model: AppModel) {
                     pulled != null -> EnterTransition.None togetherWith fadeOut(tween(200))
                     initialState.depth == 0 && targetState.depth == 0 || initialState.tab != targetState.tab -> Moves.through()
                     ((if (deeper) targetState else initialState).page as? Page.Of)?.from != null -> Moves.growOut()
-                    else -> beside(deeper)
+                    else -> Moves.beside(deeper)
                 }
                 // The deeper page always lies on top.
                 change.apply { targetContentZIndex = targetState.depth.toFloat() }

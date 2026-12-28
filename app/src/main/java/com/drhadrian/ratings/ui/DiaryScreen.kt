@@ -53,7 +53,6 @@ import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Row as Happened
 import com.drhadrian.ratings.Title
 import com.drhadrian.ratings.shown
-import com.drhadrian.ratings.ui.Moves.beside
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -194,7 +193,7 @@ private fun Calendar(model: AppModel, rows: List<Happened>) {
             }
         }
         item("days") {
-            AnimatedContent(month, transitionSpec = { beside(targetState > initialState) }) { shown -> Month(shown, today, byDay, day) { view.choose(); chosen = it.toString() } }
+            AnimatedContent(month, transitionSpec = { Moves.beside(targetState > initialState) }) { shown -> Month(shown, today, byDay, day) { view.choose(); chosen = it.toString() } }
         }
         item("chosen") {
             SectionTitle(dayTitle(day, today), Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp))

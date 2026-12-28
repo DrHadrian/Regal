@@ -56,7 +56,6 @@ import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Title
 import com.drhadrian.ratings.isOut
 import com.drhadrian.ratings.sectionOf
-import com.drhadrian.ratings.ui.Moves.beside
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -86,7 +85,7 @@ fun LibraryScreen(model: AppModel) {
                 detectHorizontalDragGestures(onDragStart = { way = 0f }, onDragEnd = { val to = if (way < -60.dp.toPx()) true else if (way > 60.dp.toPx()) false else now; if (to != now) { view.choose(); model.showsLater = to } }) { _, by -> way += by }
             },
         ) {
-            AnimatedContent(later, transitionSpec = { beside(targetState) }) { second ->
+            AnimatedContent(later, transitionSpec = { Moves.beside(targetState) }) { second ->
                 Box(Modifier.fillMaxSize()) { if (second) Later(model, laterGrid, fits, lists) else Rated(model, grid, fits, lists) }
             }
         }

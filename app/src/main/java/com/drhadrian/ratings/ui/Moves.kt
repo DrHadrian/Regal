@@ -25,7 +25,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -41,9 +40,10 @@ object Moves {
     fun through(): ContentTransform = fadeIn(tween(210, 90)) + scaleIn(tween(300, 90, emphasized), 0.94f) togetherWith fadeOut(tween(90, easing = LinearEasing))
 
     /** Shared axis: between neighbours, like two months, or deeper and back. */
-    fun Density.beside(forward: Boolean): ContentTransform {
-        val way = 30.dp.roundToPx() * if (forward) 1 else -1
-        return slideInHorizontally(tween(300, easing = emphasized)) { way } + fadeIn(tween(210, 90)) togetherWith slideOutHorizontally(tween(300, easing = emphasized)) { -way } + fadeOut(tween(90, easing = LinearEasing))
+    fun beside(forward: Boolean): ContentTransform {
+        // About 30 dp on a phone.
+        val way = { width: Int -> width / 14 * if (forward) 1 else -1 }
+        return slideInHorizontally(tween(300, easing = emphasized)) { way(it) } + fadeIn(tween(210, 90)) togetherWith slideOutHorizontally(tween(300, easing = emphasized)) { -way(it) } + fadeOut(tween(90, easing = LinearEasing))
     }
 
     /** The page grows out of the picture that was pressed; the one behind it stays until it is covered. */
