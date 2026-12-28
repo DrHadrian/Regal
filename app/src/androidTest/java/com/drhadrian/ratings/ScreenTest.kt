@@ -211,8 +211,8 @@ class ScreenTest {
         Thread.sleep(800)
         screen.onNodeWithContentDescription("28 Nov. Change the day").performClick()
         screen.onNodeWithText("Yesterday").performClick()
-        screen.onNodeWithText("Add a note").performClick()
-        screen.onNodeWithContentDescription("A line about it").performTextInput("Better at night")
+        screen.onNodeWithContentDescription("Sounds like the last ferry home. Change the note").performClick()
+        screen.onNodeWithContentDescription("A line about it").performTextReplacement("Better at night")
         shot("rating-card-note")
         screen.onNodeWithContentDescription("A line about it").performImeAction()
         // The card comes down together with the phone's keyboard, which takes real time.

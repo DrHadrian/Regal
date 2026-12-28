@@ -204,7 +204,7 @@ private fun BoxScope.Content(model: AppModel, rating: Rating, name: String, drag
             Mode.Plain -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val day = when_(rating.day, today)
                 GreyButton(day, R.drawable.ic_diary, { mode = Mode.Day }, label = stringResource(R.string.change_day, day))
-                GreyButton(rating.note.ifBlank { stringResource(R.string.add_note) }, R.drawable.ic_edit, { mode = Mode.Note }, Modifier.weight(1f, false))
+                GreyButton(rating.note.ifBlank { stringResource(R.string.add_note) }, R.drawable.ic_edit, { mode = Mode.Note }, Modifier.weight(1f, false), label = if (rating.note.isBlank()) null else stringResource(R.string.change_note, rating.note))
             }
             Mode.Day -> Segments(listOf(R.string.today, R.string.yesterday, R.string.other_day).map { stringResource(it) }, null, height = 48.dp) {
                 when (it) {
