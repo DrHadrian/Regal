@@ -1,6 +1,5 @@
 package com.drhadrian.ratings.ui
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -26,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -51,18 +51,17 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.exp
-import kotlin.math.floor
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Where the selection lies, counted in entries: 1 to 2 is the second one.
- * While a finger holds it, it goes exactly where the finger goes. Otherwise it settles on an entry.
+ * Where the selection lies, counted in entries: 1 to 2 is the second one. Its two edges are springs of their own.
+ *
+ * Under a finger it sticks to its entry like a drop: the edge towards the finger is pulled out, the other one stays glued.
+ * Pulled far enough it lets go, snaps to the next entry and swings there for a moment.
  */
 @Stable
 internal class Selection(start: Int, private val count: Int) {
@@ -70,33 +69,82 @@ internal class Selection(start: Int, private val count: Int) {
         private set
     var right by mutableFloatStateOf(start + 1f)
         private set
-    private var settling: Job? = null
 
-    /** A finger moves it. Over an entry it holds on a little, and between two it goes faster, but it never leaves the finger. */
-    fun hold(at: Float) {
-        settling?.cancel()
-        val last = count - 1f
-        val place = when {
-            at < 0 -> -EDGE * (1 - exp(at * 4))
-            at > last -> last + EDGE * (1 - exp((last - at) * 4))
-            else -> floor(at) + (at - floor(at)).let { it - HOLDS * sin(2 * PI.toFloat() * it) / (2 * PI.toFloat()) }
+    /** The entry it sticks to. */
+    var on = start
+        private set
+    private var toLeft = left
+    private var toRight = right
+    private var leftSpeed = 0f
+    private var rightSpeed = 0f
+    private var moving: Job? = null
+    private var held = false
+
+    /** The finger is [at] an entry; 1.5 lies between the second and the third. */
+    fun hold(at: Float, scope: CoroutineScope) {
+        if (!held) {
+            held = true
+            moving?.cancel()
+            moving = scope.launch { swing() }
         }
-        left = place
-        right = place + 1
+        while (at > on + LETS_GO && on < count - 1) on++
+        while (at < on - LETS_GO && on > 0) on--
+        val pull = (at - on).coerceIn(-1f, 1f)
+        // At the ends of the row there is nowhere to go, so it gives way only a little.
+        val soft = if (pull < 0 && on == 0 || pull > 0 && on == count - 1) 0.15f else 1f
+        toLeft = on + pull * soft * if (pull < 0) FOLLOWS else GLUED
+        toRight = on + 1 + pull * soft * if (pull > 0) FOLLOWS else GLUED
     }
 
-    /** It goes to an entry by itself. The edge in front is a little earlier than the one behind. */
-    fun settle(on: Int, scope: CoroutineScope) {
-        settling?.cancel()
-        val forward = on > left
-        settling = scope.launch {
-            launch { animate(left, on.toFloat(), 0f, if (forward) BEHIND else FRONT) { value, _ -> left = value.coerceAtLeast(-EDGE) } }
-            launch { animate(right, on + 1f, 0f, if (forward) FRONT else BEHIND) { value, _ -> right = value.coerceAtMost(count + EDGE) } }
+    /** As long as it is held, both edges swing towards where they are pulled, and keep their speed when that changes. */
+    private suspend fun swing() {
+        var before = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            var rest = ((now - before) / 1e9f).coerceAtMost(0.05f)
+            before = now
+            var a = left
+            var b = right
+            while (rest > 0) {
+                val step = minOf(rest, 0.002f)
+                rest -= step
+                leftSpeed += (STIFF * (toLeft - a) - DAMP * leftSpeed) * step
+                rightSpeed += (STIFF * (toRight - b) - DAMP * rightSpeed) * step
+                a += leftSpeed * step
+                b += rightSpeed * step
+            }
+            left = a.coerceAtLeast(-EDGE)
+            right = b.coerceIn(left + 0.5f, count + EDGE)
+        }
+    }
+
+    /** It goes to an entry by itself. The edge in front is a little earlier than the one behind. What it still has of the finger's speed, it takes along. */
+    fun settle(to: Int, scope: CoroutineScope) {
+        moving?.cancel()
+        if (!held) {
+            leftSpeed = 0f
+            rightSpeed = 0f
+        }
+        held = false
+        on = to
+        val forward = to > left
+        moving = scope.launch {
+            launch { animate(left, to.toFloat(), leftSpeed, if (forward) BEHIND else FRONT) { value, _ -> left = value.coerceAtLeast(-EDGE) } }
+            launch { animate(right, to + 1f, rightSpeed, if (forward) FRONT else BEHIND) { value, _ -> right = value.coerceAtMost(count + EDGE) } }
         }
     }
 
     private companion object {
-        const val HOLDS = 0.82f
+        /** How far the finger goes beyond the middle of an entry until the selection lets go of it. */
+        const val LETS_GO = 0.6f
+
+        /** How much of the pull the edge towards the finger takes, and how much the glued one. */
+        const val FOLLOWS = 0.6f
+        const val GLUED = 0.08f
+
+        /** Damping ratio 0.5: it swings over once, clearly, and is quiet again after a fifth of a second. */
+        const val STIFF = 1100f
+        val DAMP = 2 * 0.5f * sqrt(STIFF)
         const val EDGE = 0.05f
         val FRONT = spring(0.62f, 950f, 0.0005f)
         val BEHIND = spring(0.7f, 700f, 0.0005f)
@@ -109,7 +157,7 @@ internal class Choice(val name: String, val content: @Composable BoxScope.(selec
 /**
  * A row of equal choices in which the selected one itself moves.
  *
- * As in Apple's controls, it can be taken along with the finger, and what it covers changes its colour exactly as far as it is covered.
+ * As in Apple's controls, it can be pulled along with the finger, and what it covers changes its colour exactly as far as it is covered.
  * As in Material's connected buttons, the others are parts of the same row: with a [ground] they make room for it and close up behind it.
  * What it is moved to is chosen at once. Nothing else lights up under the finger, because the selection is the answer to the touch.
  */
@@ -141,27 +189,24 @@ internal fun Following(choices: List<Choice>, selected: Int, gap: Dp, height: Dp
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
                 val entry = { x: Float -> x / size.width * count - 0.5f }
-                var finger = entry(start.position.x)
                 var under = now
-                // Taken where it lies, it keeps its distance to the finger. Taken from elsewhere, it comes to the finger first.
-                val distance = Animatable(finger - selection.left)
-                val move = {
-                    selection.hold(finger - distance.value)
-                    val on = selection.left.roundToInt().coerceIn(0, count - 1)
-                    if (on != under) {
-                        under = on
+                // Taken where it lies, it keeps its distance to the finger. Taken from elsewhere, it comes to the finger.
+                val touched = entry(down.position.x)
+                val distance = if (abs(touched - now) <= 0.5f) touched - now else 0f
+                val move = { x: Float ->
+                    selection.hold(entry(x) - distance, scope)
+                    if (selection.on != under) {
+                        under = selection.on
                         view.choose()
-                        choose(on)
+                        choose(under)
                     }
                 }
                 held = true
-                val coming = if (entry(down.position.x) in selection.left - 0.5f..selection.left + 0.5f) null else scope.launch { distance.animateTo(0f, spring(1f, 900f, 0.001f)) { move() } }
+                move(start.position.x)
                 horizontalDrag(start.id) {
                     it.consume()
-                    finger = entry(it.position.x)
-                    move()
+                    move(it.position.x)
                 }
-                coming?.cancel()
                 held = false
             }
         },
