@@ -74,7 +74,6 @@ fun Modifier.behind(behind: Behind, page: Color): Modifier = this
 fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, moved: () -> Unit = {}, glow: DrawScope.() -> Unit = {}): Modifier {
     val pane = rememberGraphicsLayer()
     val density = LocalDensity.current
-    val dark = LocalLook.current.dark
     val effect = remember(frost, density) { with(density) { frostEffect(frost.blur.toPx(), frost.saturation, frost.brightness).asComposeRenderEffect() } }
     var here by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     return this
@@ -91,7 +90,7 @@ fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = Loc
             drawRect(frost.fill)
             glow()
             // Real frosted glass is never quite even. This also keeps the soft light from showing steps.
-            drawRect(GRAIN, alpha = if (dark) 0.05f else 0.06f, blendMode = BlendMode.Overlay)
+            drawRect(GRAIN, alpha = 0.045f, blendMode = BlendMode.Overlay)
         }
         .hairline(shape, line)
 }
