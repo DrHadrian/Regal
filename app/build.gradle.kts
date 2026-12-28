@@ -5,15 +5,17 @@ plugins {
 }
 
 android {
-    namespace = "com.drhadrian.regal"
+    namespace = "com.drhadrian.ratings"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "com.drhadrian.regal"
-        minSdk = 29
+        applicationId = "com.drhadrian.ratings"
+        minSdk = 31
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 1
+        versionName = "0.1.0"
+        // Films come from TMDB when the build gets a key (README, "Films").
+        buildConfigField("String", "TMDB_TOKEN", "\"${System.getenv("TMDB_TOKEN").orEmpty().trim()}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -28,7 +30,7 @@ android {
         }
     }
 
-    // One fixed key for test builds, so a new test build installs over the old one and keeps the albums.
+    // One fixed key for test builds, so a new test build installs over the old one and keeps the ratings.
     // It is Android's usual debug key (password "android") and protects nothing.
     signingConfigs.getByName("debug") { storeFile = file("debug.keystore") }
 
@@ -45,9 +47,11 @@ android {
         compose = true
         buildConfig = true
     }
-    androidResources { generateLocaleConfig = true }
+    // The app speaks English only, so the date picker does too.
+    androidResources { localeFilters += "en" }
     lint {
         warningsAsErrors = true
+        ignoreTestSources = true
         // A new version somewhere must not break a build that was fine yesterday.
         disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }

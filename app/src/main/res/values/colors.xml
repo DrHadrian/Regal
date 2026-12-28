@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the moment before the app draws itself, and for its icon; everything else is in ui/Colors.kt. -->
 <resources>
-    <color name="launcher">#261D17</color>
-    <color name="paper">#F7F5F3</color>
+    <color name="page">#FFFFFF</color>
+    <color name="icon_background">#161618</color>
 </resources>

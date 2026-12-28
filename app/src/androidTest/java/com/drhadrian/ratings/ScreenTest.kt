@@ -1,0 +1,374 @@
+package com.drhadrian.ratings
+
+import android.graphics.Bitmap
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.drhadrian.ratings.ui.RatingsTheme
+import com.drhadrian.ratings.ui.Root
+import java.io.File
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private class MemoryStore(private val start: Library) : Store {
+    override fun load() = start
+    override fun save(library: Library) = Unit
+}
+
+/** Knows the invented titles that aren't in the library yet. */
+private class Pretend(private val titles: List<Title>) : Source {
+    override val prefix = ""
+    override suspend fun search(text: String) = titles.filter { plain(text) in plain(it.name) }
+    override suspend fun details(title: Title) = title
+}
+
+/** The real screens on a real Android, with the invented titles of the design, so the pictures can be laid beside it. */
+@RunWith(AndroidJUnit4::class)
+class ScreenTest {
+    @get:Rule
+    val screen = createAndroidComposeRule<ComponentActivity>()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val today = LocalDate.of(2026, 12, 27)
+
+    private fun day(text: String) = LocalDate.parse(text).toEpochDay()
+
+    /** Covers lie in the test package; the app reads them from a file. */
+    private fun cover(name: String): String {
+        val file = File(instrumentation.targetContext.cacheDir, "$name.jpg")
+        if (!file.exists()) instrumentation.context.assets.open("covers/$name.jpg").use { from -> file.outputStream().use { from.copyTo(it) } }
+        return "file://${file.path}"
+    }
+
+    private fun title(id: String, kind: Kind, name: String, by: String = "", year: Int? = null, minutes: Int = 0, parts: List<Part> = emptyList(), released: String? = null, label: String = "", about: String = "") =
+        Title(id, kind, name, by, year, released?.let(::day), minutes, label, about, cover(id), parts, checked = 99_999)
+
+    private fun parts(id: String, season: Int, vararg names: String) = names.mapIndexed { i, name -> Part("$id$season${i + 1}", name, i + 1, season) }
+    private fun many(id: String, count: Int) = List(count) { Part("$id$it", "Part ${it + 1}", it + 1, 1) }
+
+    private val shift = parts("light", 1, "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight") + listOf("light" to "Lamp Oil", "north" to "Two Keepers", "ferry" to "Fog Signal", "salt" to "Northerly", "platform" to "Dawn Log").mapIndexed { i, (art, name) -> Part("light2${i + 1}", name, i + 1, 2, cover(art)) } + listOf(6, 7, 8).map { Part("light2$it", "Night $it", it, 2) }
+
+    private val titles = listOf(
+        title("tide", Kind.Music, "Low Tide Radio", "Mara Veld", 2025, 37, parts("tide", 1, "Harbour Lights Off", "Low Tide Radio", "Mostly Weather", "Your Coat, My Chair", "Eastbound", "Salt in the Amp", "Small Hours FM", "Signal Lost"), "2025-04-04", "Pier Nine", "Eight songs recorded in a harbour office over one winter, mostly at night, with the window open."),
+        title("north", Kind.Film, "North of Quiet", "Sana Holm", 2025, 117, released = "2025-02-20", about = "Two sisters keep a weather station running through a winter without sun, and stop telling each other what they hear outside."),
+        title("light", Kind.Series, "Lighthouse Shift", "Kanal Nord", 2024, parts = shift, released = "2024-10-09", about = "Three keepers share a lighthouse that nobody has ordered them to leave. Every episode is one shift.").copy(seasons = listOf(Season(1, cover("ferry"), day("2023-10-11"), "The first winter, before the lamp was theirs."), Season(2, null, day("2024-10-09")))),
+        title("ferry", Kind.Series, "Ferrymen", year = 2025, parts = parts("ferry", 1, "First Boat", "Slack Water", "Spring Tide", "Low Water", "Drift", "Landing")),
+        title("salt", Kind.Music, "Salt Year", "Ada Morrow"), title("suns", Kind.Music, "Paper Suns", "The Okay Hours"), title("june", Kind.Music, "June, Repeating", "Ada Morrow"), title("glass", Kind.Music, "Glasshouse", "Nora Finch"),
+        title("platform", Kind.Film, "The Long Platform", year = 2023), title("field", Kind.Music, "Field Notes", "Ilse Brandt"), title("halo", Kind.Music, "Halogen", "Tor Linde"), title("room", Kind.Series, "Room Eleven", year = 2022),
+        title("kitchen", Kind.Music, "Small Kitchen", "Pia Lorne"), title("bus", Kind.Film, "Night Bus", year = 2024),
+        title("umbrella", Kind.Film, "Red Umbrella", year = 2026, minutes = 112), title("satellite", Kind.Music, "Slow Satellites", minutes = 46, parts = many("satellite", 11)), title("map", Kind.Film, "The Cartographer", minutes = 131, released = "2027-01-15"),
+        title("street", Kind.Series, "Marrow Street", parts = many("street", 8)), title("orchard", Kind.Music, "Orchard, Late", minutes = 38, parts = many("orchard", 9)), title("storm", Kind.Music, "Heat Lightning", parts = many("storm", 12), released = "2027-02-05"),
+        title("boats", Kind.Film, "Paper Boats", minutes = 94), title("grass", Kind.Series, "Tall Grass", parts = many("grass", 6)),
+    )
+
+    private val new = listOf(
+        title("window", Kind.Film, "North Window", "Jonas Weil", 2026, 108, released = "2026-11-12", about = "A retired cartographer moves into a flat with one window and starts drawing the street he can see from it."),
+        title("noon", Kind.Music, "Noon Shadow", "Ilse Brandt"), title("garden", Kind.Series, "Nobody's Garden", year = 2026), title("tram", Kind.Music, "Nocturne for Trams", "Tor Linde"),
+    )
+
+    private fun library(): Library {
+        var id = 0L
+        fun entry(day: String, title: String, score: Int?, note: String = "", part: String? = null) = Entry(++id, title, part, day(day), score, note)
+        val entries = listOf(
+            entry("2026-03-03", "north", 88), entry("2026-05-06", "tide", 79), entry("2026-11-10", "light", null, part = "light28"), entry("2026-11-28", "tide", 87, "Sounds like the last ferry home."),
+            entry("2026-12-02", "room", 31, "Gave up halfway."), entry("2026-12-05", "june", 94, "Third time this month."), entry("2026-12-08", "field", 72), entry("2026-12-12", "glass", 75), entry("2026-12-12", "bus", 80), entry("2026-12-12", "platform", 76),
+            entry("2026-12-10", "ferry", 73, part = "ferry11"), entry("2026-12-13", "ferry", null, part = "ferry12"), entry("2026-12-16", "glass", 79), entry("2026-12-19", "light", 81, "Gets good once the lamp goes out.", seasonId(2)), entry("2026-01-19", "light", 74, part = seasonId(1)),
+            entry("2026-12-20", "tide", 84, part = "tide11"), entry("2026-12-20", "tide", 96, part = "tide12"), entry("2026-12-20", "tide", 71, part = "tide13"), entry("2026-12-20", "tide", null, part = "tide15"),
+            entry("2026-12-22", "halo", 61), entry("2026-12-24", "kitchen", 70), entry("2026-12-24", "north", 92, "Watched with the lights off. Nobody said a word until the credits were over."),
+            entry("2026-12-26", "suns", 84, "Side two is where it gets good. The first half takes its time, but it earns it."), entry("2026-12-27", "salt", null),
+            entry("2026-12-27", "light", 93, part = "light21"), entry("2026-12-27", "light", 91, part = "light22"),
+        ).filter { it.part != "light28" }
+        val later = listOf(
+            Wish("umbrella", day("2026-12-26"), "Mia recommended it."), Wish("satellite", day("2026-12-25")), Wish("map", day("2026-12-24"), "Same director as North of Quiet."),
+            Wish("street", day("2026-12-15"), "For a rainy weekend. Everyone says the third episode changes everything."), Wish("orchard", day("2026-12-10")), Wish("storm", day("2026-12-04"), "Loved the first one."),
+            Wish("boats", day("2026-11-20")), Wish("grass", day("2026-11-04"), "Short episodes, good for the train."),
+        )
+        return Library(titles, entries, later)
+    }
+
+    private fun show(library: Library = library(), dark: Boolean = false, text: Float = 1f): AppModel {
+        val model = AppModel(MemoryStore(library), Catalogue(listOf(listOf(Pretend(new)))), { today }, typing = 0)
+        screen.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, text)) { RatingsTheme(dark) { Root(model) } }
+        }
+        screen.waitForIdle()
+        return model
+    }
+
+    /** Lays a picture beside the test results, once the covers are there. */
+    private fun shot(name: String) {
+        screen.waitForIdle()
+        Thread.sleep(500)
+        screen.waitForIdle()
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        val picture = screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun tap(label: String) = screen.onAllNodesWithContentDescription(label).onFirst().performClick()
+
+    private fun pages(mode: String, dark: Boolean) {
+        val model = show(dark = dark)
+        shot("home-$mode")
+        val open = { id: String -> screen.runOnIdle { model.choose(Tab.Library); model.open((titles + new).first { it.id == id }) } }
+        for ((id, name) in listOf("tide" to "album", "north" to "film", "window" to "film-new", "light" to "series")) {
+            open(id)
+            shot("$name-$mode")
+        }
+        open("tide")
+        screen.onNodeWithText("Change").performClick()
+        shot("rating-card-$mode")
+        screen.runOnIdle { model.set(24) }
+        shot("rating-card-low-$mode")
+        screen.runOnIdle { model.set(91); model.save() }
+        shot("album-saved-$mode")
+        screen.runOnIdle { model.forget(); model.choose(Tab.Library) }
+        shot("library-$mode")
+        screen.onNodeWithText("Later").performClick()
+        shot("later-$mode")
+        tap("Search")
+        shot("search-$mode")
+        screen.runOnIdle { model.add(); model.search("no") }
+        shot("search-new-$mode")
+        tap("Diary")
+        shot("diary-$mode")
+        tap("Show as a calendar")
+        shot("diary-month-$mode")
+    }
+
+    @Test
+    fun picturesLight() = pages("light", false)
+
+    @Test
+    fun picturesDark() = pages("dark", true)
+
+    @Test
+    fun largeText() {
+        val model = show(text = 1.6f)
+        shot("large-home")
+        screen.runOnIdle { model.open(new[0]) }
+        shot("large-film-new")
+        screen.runOnIdle { model.open(titles[2]) }
+        shot("large-series")
+        screen.runOnIdle { model.rate(titles[0]) }
+        shot("large-rating-card")
+        screen.runOnIdle { model.cancel(); model.choose(Tab.Library) }
+        shot("large-library")
+    }
+
+    @Test
+    fun beginning() {
+        show(Library())
+        shot("empty-home")
+        tap("Library")
+        shot("empty-library")
+        tap("Diary")
+        screen.onNodeWithText("Rate something and it shows up here.").assertExists()
+        tap("Search")
+        screen.onNodeWithText("What did you finish last?").assertExists()
+    }
+
+    @Test
+    fun rateWithButtonsAndTakeItBack() {
+        val model = show()
+        screen.runOnIdle { model.open(titles[0]) }
+        screen.onNodeWithText("Change").performClick()
+        tap("One tenth higher")
+        assertEquals(88, model.rating!!.value)
+        screen.onNodeWithContentDescription("Type your score").performClick()
+        screen.onNodeWithContentDescription("Type your score").performTextReplacement("6,4")
+        assertEquals(64, model.rating!!.value)
+        screen.onNodeWithContentDescription("Type your score").performImeAction()
+        Thread.sleep(800)
+        screen.onNodeWithContentDescription("28 Nov. Change the day").performClick()
+        screen.onNodeWithText("Yesterday").performClick()
+        shot("rating-card-yesterday")
+        screen.onNodeWithContentDescription("Change the note, Sounds like the last ferry home.").performClick()
+        screen.onNodeWithContentDescription("A line about it").performTextReplacement("Better at night")
+        shot("rating-card-note")
+        screen.onNodeWithContentDescription("A line about it").performImeAction()
+        // The card comes down together with the phone's keyboard, which takes real time.
+        Thread.sleep(800)
+        shot("rating-card-filled")
+        screen.onNodeWithText("Save change").performClick()
+        screen.waitForIdle()
+        assertNull(model.rating)
+        assertEquals("changed, not added", 2, model.overview.history("tide").size)
+        assertEquals(listOf<Any?>(64, "Better at night", today.minusDays(1).toEpochDay()), model.overview.history("tide").first().let { listOf(it.score, it.note, it.day) })
+        screen.onNodeWithText("Undo").performClick()
+        assertEquals(87, model.overview.score("tide"))
+        tap("More")
+        shot("album-menu")
+        screen.onNodeWithText("Rate again").performClick()
+        shot("rating-card-again")
+        screen.onNodeWithText("Save new rating").performClick()
+        assertEquals(3, model.overview.history("tide").size)
+    }
+
+    @Test
+    fun seasonsAreOneByOne() {
+        val model = show()
+        screen.runOnIdle { model.open(titles[2]) }
+        screen.waitForIdle()
+        screen.onNodeWithText("Season 2").performClick()
+        screen.waitForIdle()
+        Thread.sleep(400)
+        // A menu is a window of its own, so this takes the whole screen.
+        File(File(instrumentation.targetContext.getExternalFilesDir(null), "shots"), "season-menu.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        screen.onNodeWithText("Season 1").performClick()
+        shot("season-one")
+        screen.onNodeWithContentDescription("Your score, 7.4. Change it").performClick()
+        screen.onNodeWithContentDescription("Your score for Lighthouse Shift, season 1").assertExists()
+        tap("One tenth higher")
+        screen.onNodeWithText("Save change").performClick()
+        screen.waitForIdle()
+        assertEquals(listOf(75, 81, 78), listOf(model.overview.score("light", seasonId(1)), model.overview.score("light", seasonId(2)), model.overview.score("light")))
+    }
+
+    @Test
+    fun theSelectionFollowsTheFinger() {
+        val model = show()
+        val home = screen.onNodeWithContentDescription("Home")
+        home.performTouchInput { down(center); moveBy(Offset(30 * density, 0f)); repeat(9) { moveBy(Offset(20 * density, 0f), 30) } }
+        shot("follow-bar")
+        assertEquals("the page comes along", Tab.Diary, model.tab)
+        home.performTouchInput { up() }
+        screen.waitForIdle()
+        assertEquals(Tab.Diary, model.tab)
+        halfway("follow-tap", 90) { tap("Home") }
+        tap("Library")
+        screen.onNodeWithText("All").performTouchInput { swipe(center, center.copy(x = center.x + 100 * density), 400) }
+        shot("follow-filter")
+        screen.onNodeWithText("Low Tide Radio").assertExists()
+        assertEquals(0, screen.onAllNodesWithText("North of Quiet").fetchSemanticsNodes().size)
+    }
+
+    /** Stops in the middle of a movement and takes a picture. */
+    private fun halfway(name: String, after: Long, start: () -> Unit) {
+        screen.mainClock.autoAdvance = false
+        start()
+        screen.mainClock.advanceTimeBy(after)
+        Thread.sleep(300)
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        screen.mainClock.autoAdvance = true
+        screen.waitForIdle()
+    }
+
+    @Test
+    fun goingThereAndBack() {
+        val model = show()
+        Thread.sleep(500)
+        halfway("move-open", 170) { screen.onNodeWithText("Lighthouse Shift").performClick() }
+        assertEquals(1, model.pages.size)
+        halfway("move-close", 170) { tap("Back") }
+        assertEquals(0, model.pages.size)
+        halfway("move-tab", 200) { tap("Library") }
+        screen.onNodeWithText("June, Repeating").performClick()
+        screen.waitForIdle()
+        val dispatcher = screen.activity.onBackPressedDispatcher
+        fun pull(by: Float) = BackEventCompat(300f * by, 800f, by, BackEventCompat.EDGE_LEFT)
+        screen.runOnUiThread { dispatcher.dispatchOnBackStarted(pull(0f)) }
+        screen.waitForIdle()
+        screen.runOnUiThread { dispatcher.dispatchOnBackProgressed(pull(0.7f)) }
+        shot("move-back-gesture")
+        screen.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        screen.waitForIdle()
+        assertEquals("letting go early stays", 1, model.pages.size)
+        screen.onNodeWithText("Change").assertExists()
+        screen.runOnUiThread { dispatcher.dispatchOnBackStarted(pull(0f)); dispatcher.dispatchOnBackProgressed(pull(0.9f)) }
+        screen.waitForIdle()
+        screen.runOnUiThread { dispatcher.onBackPressed() }
+        screen.waitForIdle()
+        assertEquals(0, model.pages.size)
+        screen.onNodeWithText("North of Quiet").assertExists()
+        shot("move-after")
+        screen.runOnUiThread { dispatcher.onBackPressed() }
+        screen.waitForIdle()
+        assertEquals("back ends at home", Tab.Home, model.tab)
+    }
+
+    @Test
+    fun swipeTheCardDownToSave() {
+        val model = show()
+        screen.runOnIdle { model.open(titles[0]) }
+        screen.onNodeWithText("Change").performClick()
+        screen.onNodeWithContentDescription("Your score for Low Tide Radio").performSemanticsAction(SemanticsActions.SetProgress) { it(5.2f) }
+        val line = screen.onNodeWithText("Between", substring = true)
+        line.performTouchInput { swipe(center, center.copy(y = center.y + 60 * density), 600) }
+        screen.waitForIdle()
+        assertNotNull("a short way springs back", model.rating)
+        line.performTouchInput { swipe(center, center.copy(y = center.y + 180 * density), 600) }
+        screen.waitForIdle()
+        assertNull(model.rating)
+        assertEquals(52, model.overview.score("tide"))
+    }
+
+    @Test
+    fun swipeSomethingOffTheListForLater() {
+        val model = show()
+        screen.runOnIdle { model.showsLater = true; model.choose(Tab.Library) }
+        val row = screen.onNodeWithText("Red Umbrella")
+        row.performTouchInput { swipe(center, center.copy(x = center.x - 80 * density), 400) }
+        screen.waitForIdle()
+        assertNotNull("a short way does nothing", model.overview.wish("umbrella"))
+        row.performTouchInput { swipe(center, center.copy(x = center.x - 180 * density), 400) }
+        screen.waitForIdle()
+        assertNull(model.overview.wish("umbrella"))
+        shot("later-seen")
+        screen.onNodeWithText("Undo").performClick()
+        assertNotNull(model.overview.wish("umbrella"))
+    }
+
+    @Test
+    fun findSomethingNewAndKeepIt() {
+        val model = show()
+        tap("Add something")
+        screen.onNode(hasSetTextAction()).performTextInput("north")
+        screen.waitUntil(3_000) { screen.onAllNodesWithText("North Window").fetchSemanticsNodes().isNotEmpty() }
+        tap("Keep North Window for later")
+        assertNotNull(model.overview.wish("window"))
+        screen.onNodeWithText("Added").assertExists()
+        shot("search-added")
+        screen.onNodeWithText("North Window").performClick()
+        shot("film-later")
+        screen.onNodeWithText("Seen").performClick()
+        assertNull(model.overview.wish("window"))
+        tap("More")
+        shot("menu")
+        screen.onNodeWithText("Remove from library").performClick()
+        assertNull(model.overview.title("window"))
+        tap("Back")
+        screen.onAllNodesWithText("In your library").assertCountEquals(1)
+    }
+}
