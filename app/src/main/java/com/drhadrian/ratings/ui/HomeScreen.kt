@@ -2,6 +2,8 @@ package com.drhadrian.ratings.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,9 +114,10 @@ private fun Group(name: String, onClick: (() -> Unit)? = null, content: @Composa
 
 @Composable
 private fun Suggestion(title: Title, name: String, text: String, onOpen: () -> Unit, onRate: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
     val look = LocalLook.current
     Row(
-        Modifier.padding(horizontal = 16.dp).pressCard(onOpen).fillMaxWidth().heightIn(min = 72.dp).clip(Soft(Corner.panel)).background(look.raised).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
+        Modifier.padding(horizontal = 16.dp).pressCard(onOpen, touch).fillMaxWidth().heightIn(min = 72.dp).clip(Soft(Corner.panel)).background(look.raised).grain(touch).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Picture(title.picture, title.name, Modifier.shared("suggestion ${title.id}", Corner.onPicture).size(56.dp), Corner.onPicture)
@@ -128,9 +131,10 @@ private fun Suggestion(title: Title, name: String, text: String, onOpen: () -> U
 
 @Composable
 private fun WatchingCard(watching: Watching, onClick: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
     val look = LocalLook.current
     val behind = rememberBehind()
-    Box(Modifier.pressCard(onClick).shared("watching ${watching.title.id}", Corner.panel).size(256.dp, 308.dp).clip(Soft(Corner.panel))) {
+    Box(Modifier.pressCard(onClick, touch).shared("watching ${watching.title.id}", Corner.panel).size(256.dp, 308.dp).clip(Soft(Corner.panel)).grain(touch)) {
         Box(Modifier.fillMaxSize().behind(behind, look.raised)) { Picture(watching.title.picture, watching.title.name, Modifier.fillMaxSize()) }
         Column(Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().glass(behind, look.panel, Soft(Corner.onPicture)).padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 11.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,8 +157,9 @@ fun nameOf(part: Part): String = if (part.isSeason) seasonName(part.season) else
 private fun TileRow(titles: List<Title>, model: AppModel, from: String) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(titles, { it.id }) { title ->
-            Column(Modifier.animateItem().pressCard { model.open(title, from) }.width(144.dp)) {
-                Cover(title, model.overview.score(title.id), ChipSize.Small, Modifier.size(144.dp), from = from)
+            val touch = remember { MutableInteractionSource() }
+            Column(Modifier.animateItem().pressCard({ model.open(title, from) }, touch).width(144.dp)) {
+                Cover(title, model.overview.score(title.id), ChipSize.Small, Modifier.size(144.dp), from = from, touch = touch)
                 Label(title.name, Type.labelMedium, Modifier.padding(top = 8.dp))
                 Label(underline(title, model.overview), Type.caption, color = LocalLook.current.muted)
             }
@@ -164,9 +169,9 @@ private fun TileRow(titles: List<Title>, model: AppModel, from: String) {
 
 /** A picture with the score in its corner. */
 @Composable
-fun Cover(title: Title, score: Int?, chip: ChipSize, modifier: Modifier = Modifier, words: String? = null, from: String? = null) {
+fun Cover(title: Title, score: Int?, chip: ChipSize, modifier: Modifier = Modifier, words: String? = null, from: String? = null, touch: InteractionSource? = null) {
     val behind = rememberBehind()
-    Box(Modifier.shared(from?.let { "$it ${title.id}" }, Corner.panel).then(modifier).clip(Soft(Corner.panel))) {
+    Box(Modifier.shared(from?.let { "$it ${title.id}" }, Corner.panel).then(modifier).clip(Soft(Corner.panel)).then(if (touch == null) Modifier else Modifier.grain(touch))) {
         Box(Modifier.fillMaxSize().behind(behind, LocalLook.current.raised)) { Picture(title.picture, title.name, Modifier.fillMaxSize()) }
         if (score != null) Chip(behind, chip, Modifier.align(Alignment.BottomEnd).padding(8.dp), score)
         if (words != null) Chip(behind, ChipSize.Small, Modifier.align(Alignment.BottomEnd).padding(8.dp), text = words)
@@ -176,8 +181,9 @@ fun Cover(title: Title, score: Int?, chip: ChipSize, modifier: Modifier = Modifi
 /** A large tile for grids of two columns. */
 @Composable
 fun Tile(title: Title, second: String, score: Int?, modifier: Modifier = Modifier, words: String? = null, from: String? = null, onClick: () -> Unit) {
-    Column(modifier.pressCard(onClick)) {
-        Cover(title, score, ChipSize.Large, Modifier.fillMaxWidth().aspectRatio(1f), words, from)
+    val touch = remember { MutableInteractionSource() }
+    Column(modifier.pressCard(onClick, touch)) {
+        Cover(title, score, ChipSize.Large, Modifier.fillMaxWidth().aspectRatio(1f), words, from, touch)
         Label(title.name, Type.bodySemibold, Modifier.padding(top = 8.dp))
         Label(second, Type.caption, color = LocalLook.current.muted)
     }

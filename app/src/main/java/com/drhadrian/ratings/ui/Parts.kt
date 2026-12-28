@@ -164,14 +164,13 @@ private fun Soft.moving(): Soft {
 @Composable
 fun Modifier.grain(touch: InteractionSource, color: Color = LocalLook.current.text): Modifier = indication(touch, ripple(color = color))
 
-/** A tile under the finger only gets a little smaller. */
+/** A tile under the finger only gets a little smaller. Its picture shows the [grain] of the same [touch], but not the text below it. */
 @Composable
-fun Modifier.pressCard(radius: Dp = Corner.panel, onClick: () -> Unit): Modifier {
-    val touch = remember { MutableInteractionSource() }
+fun Modifier.pressCard(onClick: () -> Unit, touch: MutableInteractionSource = remember { MutableInteractionSource() }): Modifier {
     val pressed by touch.collectIsPressedAsState()
     val focused by touch.collectIsFocusedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, Motion.fast())
-    return graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, radius).clip(Soft(radius)).clickable(touch, ripple(color = LocalLook.current.text), role = Role.Button, onClick = onClick)
+    return graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, Corner.panel).clickable(touch, null, role = Role.Button, onClick = onClick)
 }
 
 /** A row under the finger moves aside and fades. */
