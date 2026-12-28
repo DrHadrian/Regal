@@ -99,7 +99,7 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
     } else {
         val second = when {
             part == null && score == null && title.kind != Kind.Film -> stringResource(R.string.finished, kindName(title.kind))
-            part == null -> underline(title)
+            part == null -> underline(title, model.overview)
             title.kind == Kind.Series -> stringResource(R.string.of_series, title.name, part.number)
             else -> title.name
         }

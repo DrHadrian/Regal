@@ -154,7 +154,7 @@ private fun TileRow(titles: List<Title>, model: AppModel) {
             Column(Modifier.pressCard { model.open(title) }.width(144.dp)) {
                 Cover(title, model.overview.score(title.id), ChipSize.Small, Modifier.size(144.dp))
                 Label(title.name, Type.labelMedium, Modifier.padding(top = 8.dp))
-                Label(underline(title), Type.caption, color = LocalLook.current.muted)
+                Label(underline(title, model.overview), Type.caption, color = LocalLook.current.muted)
             }
         }
     }

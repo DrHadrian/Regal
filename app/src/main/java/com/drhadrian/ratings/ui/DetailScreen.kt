@@ -233,7 +233,7 @@ private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: B
         Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 16.dp, bottom = 16.dp)) {
             Label(title.name, Type.title, Modifier.padding(end = if (score != null) 96.dp else 4.dp).semantics { heading() })
             Gap(2)
-            Label(if (sofar) progressText(seen, total) else underline(title), Type.labelMedium, Modifier.padding(end = if (score != null) 96.dp else 4.dp))
+            Label(if (sofar) progressText(seen, total) else underline(title, model.overview), Type.labelMedium, Modifier.padding(end = if (score != null) 96.dp else 4.dp))
             Box(Modifier.height(18.dp)) { if (sofar) Wave(seen.toFloat() / total, Modifier.padding(top = 4.dp).width(200.dp)) }
             if (score != null) {
                 Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {

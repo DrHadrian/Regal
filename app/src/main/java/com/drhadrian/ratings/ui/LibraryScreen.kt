@@ -94,11 +94,11 @@ private fun BoxScope.Rated(model: AppModel, grid: Boolean, fits: (Title) -> Bool
     if (titles.isEmpty()) return Nothing(stringResource(R.string.empty_library), stringResource(R.string.empty_library_text), stringResource(R.string.add_something), model::add)
     if (grid) {
         LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(titles, { it.id }) { title -> Tile(title, underline(title), model.overview.score(title.id)) { model.open(title) } }
+            items(titles, { it.id }) { title -> Tile(title, underline(title, model.overview), model.overview.score(title.id)) { model.open(title) } }
         }
     } else {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 148.dp + LocalEdge.current.top, bottom = endOf(true))) {
-            items(titles, { it.id }) { title -> TitleRow(title, underline(title), { model.open(title) }) { ScoreOrCircle(title.name, model.overview.score(title.id)) { model.rate(title) } } }
+            items(titles, { it.id }) { title -> TitleRow(title, underline(title, model.overview), { model.open(title) }) { ScoreOrCircle(title.name, model.overview.score(title.id)) { model.rate(title) } } }
         }
     }
 }

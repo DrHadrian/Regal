@@ -95,7 +95,7 @@ fun SearchScreen(model: AppModel) {
 
 private fun LazyListScope.group(name: Int, titles: List<Title>, later: Boolean, model: AppModel) {
     item("group $name") { SectionTitle(stringResource(name), Modifier.padding(start = 16.dp, top = if (later) 24.dp else 0.dp, end = 16.dp, bottom = 8.dp)) }
-    items(titles, { it.id }) { title -> TitleRow(title, introduced(title), { model.open(title) }) { End(title, model) } }
+    items(titles, { it.id }) { title -> TitleRow(title, if (model.overview.wish(title.id) != null && name == R.string.in_library) stringResource(R.string.in_later, kindName(title.kind)) else introduced(title), { model.open(title) }) { End(title, model) } }
 }
 
 /** Own things show their score; everything else can be kept for later. */

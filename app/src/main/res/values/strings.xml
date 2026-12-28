@@ -48,6 +48,9 @@
     <string name="episode">Episode %1$d</string>
     <string name="season">Season %1$d</string>
     <string name="specials">Specials</string>
+    <string name="series_season">Series, season %1$d</string>
+    <!-- Film, in Later -->
+    <string name="in_later">%1$s, in Later</string>
     <!-- Lighthouse Shift, episode 3 -->
     <string name="of_series">%1$s, episode %2$d</string>
 

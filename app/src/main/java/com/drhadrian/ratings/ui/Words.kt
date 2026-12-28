@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.drhadrian.ratings.Kind
+import com.drhadrian.ratings.Overview
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Section
 import com.drhadrian.ratings.Since
@@ -46,9 +47,15 @@ fun kindName(kind: Kind): String = stringResource(
     },
 )
 
-/** The second line of a title: the artist, or "Film, 2025". */
+/** The second line of a title: the artist, "Film, 2025", or for a series that was begun "Series, season 2". */
 @Composable
-fun underline(title: Title): String = if (title.kind == Kind.Music && title.by.isNotBlank()) title.by else listOfNotNull(kindName(title.kind), title.year?.toString()).joinToString(", ")
+fun underline(title: Title, overview: Overview): String {
+    val season = if (title.kind == Kind.Series) title.parts.lastOrNull { overview.seen(title.id, it.id) }?.season else null
+    return if (season != null) stringResource(R.string.series_season, season) else plainLine(title)
+}
+
+@Composable
+private fun plainLine(title: Title): String = if (title.kind == Kind.Music && title.by.isNotBlank()) title.by else listOfNotNull(kindName(title.kind), title.year?.toString()).joinToString(", ")
 
 /** The same for titles from the search, where the kind matters more: "Album, Ilse Brandt". */
 @Composable
