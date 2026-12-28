@@ -63,6 +63,13 @@
     <string name="save">Save</string>
     <string name="undo">Undo</string>
     <string name="saved">Saved</string>
+    <string name="changed">Changed</string>
+    <string name="save_change">Save change</string>
+    <string name="save_again">Save new rating</string>
+    <string name="rate_again">Rate again</string>
+    <string name="changing">Changing your rating</string>
+    <string name="another">Another rating</string>
+    <string name="remove_rating">Remove this rating</string>
     <string name="not_saved">Not saved</string>
     <string name="added">Added</string>
     <string name="removed">Removed</string>

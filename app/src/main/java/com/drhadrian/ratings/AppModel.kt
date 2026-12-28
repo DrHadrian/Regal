@@ -16,15 +16,22 @@ import kotlinx.coroutines.launch
 enum class Tab { Home, Search, Diary, Library }
 
 sealed interface Page {
-    data class Of(val id: String) : Page
+    /** [from] says which picture was pressed, so the page can grow out of it. */
+    data class Of(val id: String, val from: String? = null) : Page
 
     data object About : Page
 }
 
-/** What the rating card is about, and what was changed on it so far. */
-data class Rating(val title: Title, val part: Part?, val value: Int, val day: LocalDate, val note: String, val touched: Boolean = false)
+/**
+ * What the rating card is about, and what was changed on it so far.
+ * @param entry the entry of the diary that is changed; null when a new one is written.
+ */
+data class Rating(val title: Title, val part: Part?, val value: Int, val day: LocalDate, val note: String, val entry: Long? = null, val sort: Sort = Sort.First, val touched: Boolean = false)
 
-enum class Word { Saved, NotSaved, Added, Removed, Seen, Heard }
+/** The first score, a correction of one that exists, or another one after watching or hearing it again. */
+enum class Sort { First, Change, Again }
+
+enum class Word { Saved, Changed, NotSaved, Added, Removed, Seen, Heard }
 
 /** What just happened, and the way back. */
 class Message(val id: Long, val word: Word, val back: () -> Unit)
@@ -83,9 +90,9 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     fun known(id: String): Title? = overview.title(id) ?: looked[id]
     fun saved(id: String): Boolean = overview.title(id) != null
 
-    fun open(title: Title) {
+    fun open(title: Title, from: String? = null) {
         if (!saved(title.id)) looked.getOrPut(title.id) { title }
-        pages += Page.Of(title.id)
+        pages += Page.Of(title.id, from)
         refresh(title.id)
     }
 
@@ -156,14 +163,16 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     var rating by mutableStateOf<Rating?>(null)
         private set
 
-    /** Something seen without a score gets it for the day it was seen; everything else is rated today. */
-    fun rate(title: Title, part: Part? = null, day: LocalDate? = null) {
-        val latest = overview.latest(title.id, part?.id)
-        val open = latest?.takeIf { it.score == null }
-        val on = day ?: open?.let { LocalDate.ofEpochDay(it.day) } ?: today()
-        val same = library.entries.find { it.title == title.id && it.part == part?.id && it.day == on.toEpochDay() }
+    /**
+     * Opens the card for [entry], or for the latest entry when there is one: whoever presses "Change" wants to change it.
+     * Only [again] writes a new one next to the old ones.
+     */
+    fun rate(title: Title, part: Part? = null, entry: Entry? = null, again: Boolean = false) {
+        val old = if (again) null else entry ?: overview.latest(title.id, part?.id)
+        val best = overview.score(title.id, part?.id)
+        val sort = if (again && best != null) Sort.Again else if (old?.score != null) Sort.Change else if (best != null) Sort.Again else Sort.First
         message = null
-        rating = Rating(known(title.id) ?: title, part, overview.score(title.id, part?.id) ?: START, on, same?.note.orEmpty())
+        rating = Rating(known(title.id) ?: title, part, old?.score ?: best ?: START, old?.let { LocalDate.ofEpochDay(it.day) } ?: today(), old?.note.orEmpty(), old?.id, sort)
     }
 
     fun set(value: Int) = draft { it.copy(value = value.coerceIn(0, HIGHEST)) }
@@ -189,14 +198,18 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
 
     private fun write(draft: Rating) {
         val day = draft.day.toEpochDay()
-        change(Word.Saved, draft.title) { it.write(draft.title.id, draft.part?.id, day) { entry -> entry.copy(score = draft.value, note = draft.note.trim()) } }
+        change(if (draft.sort == Sort.Change) Word.Changed else Word.Saved, draft.title) { library ->
+            val old = library.entries.find { it.id == draft.entry }
+            val entry = (old ?: Entry(next(), draft.title.id, draft.part?.id, day)).copy(day = day, score = draft.value, note = draft.note.trim())
+            library.copy(entries = if (old == null) library.entries + entry else library.entries.map { if (it.id == old.id) entry else it }, later = library.later.filter { it.title != draft.title.id })
+        }
     }
 
-    /** One entry a day for each thing: a second one on the same day corrects the first. */
-    private fun Library.write(title: String, part: String?, day: Long, change: (Entry) -> Entry): Library {
-        val old = entries.find { it.title == title && it.part == part && it.day == day }
-        val entry = change(old ?: Entry(next(), title, part, day))
-        return copy(entries = if (old == null) entries + entry else entries.map { if (it === old) entry else it }, later = later.filter { it.title != title })
+    /** Takes the entry on the card out of the diary. */
+    fun removeEntry() {
+        val draft = rating ?: return
+        rating = null
+        change(Word.Removed, draft.title) { it.copy(entries = it.entries.filter { entry -> entry.id != draft.entry }) }
     }
 
     // ---- seen, later, remove
@@ -209,7 +222,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         if (latest != null && latest.score == null) {
             change(Word.Removed, title) { it.copy(entries = it.entries - latest) }
         } else {
-            change(word(title), title) { it.write(title.id, part?.id, today().toEpochDay()) { entry -> entry } }
+            change(word(title), title) { it.copy(entries = it.entries + Entry(next(), title.id, part?.id, today().toEpochDay()), later = it.later.filter { wish -> wish.title != title.id }) }
         }
     }
 

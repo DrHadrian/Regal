@@ -1,7 +1,10 @@
 package com.drhadrian.ratings.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -21,8 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -34,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -49,6 +55,7 @@ import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Tab
 import com.drhadrian.ratings.Word
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The free space a list needs below its last item. */
 @Composable
@@ -59,6 +66,7 @@ fun endOf(addButton: Boolean): Dp = (if (addButton) 176.dp else 112.dp) + LocalE
 fun BoxScope.NavigationBar(behind: Behind, selected: Tab, joined: Boolean, onChoose: (Tab) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
+    val view = LocalView.current
     val corner by animateDpAsState(if (joined) Corner.joined else 0.dp, Motion.corner())
     val line = look.hairline
     Box(
@@ -74,8 +82,12 @@ fun BoxScope.NavigationBar(behind: Behind, selected: Tab, joined: Boolean, onCho
                     Tab.Diary -> R.drawable.ic_diary to R.string.diary
                     Tab.Library -> (if (on) R.drawable.ic_library_on else R.drawable.ic_library) to R.string.library
                 }
-                Press({ onChoose(tab) }, Modifier.weight(1f).height(72.dp), Modifier.fillMaxWidth().height(48.dp), color = if (on) tint.container else Color.Transparent, label = stringResource(name), selected = on, role = Role.Tab) {
-                    Glyph(icon, color = if (on) tint.onContainer else look.text)
+                val fill by animateFloatAsState(if (on) 1f else 0f, Motion.press())
+                val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
+                Press({ if (!on) view.choose(); onChoose(tab) }, Modifier.weight(1f).height(72.dp), Modifier.fillMaxWidth().height(48.dp), label = stringResource(name), selected = on, role = Role.Tab) {
+                    // The selection opens from the middle, as in Material.
+                    Box(Modifier.matchParentSize().graphicsLayer { scaleX = 0.4f + 0.6f * fill; alpha = fill.coerceIn(0f, 1f) }.background(tint.container, Soft(Corner.inPanel)))
+                    Crossfade(icon, animationSpec = Motion.color()) { Glyph(it, color = ink) }
                 }
             }
         }
@@ -98,24 +110,39 @@ fun BoxScope.AddButton(hidden: Boolean, raised: Boolean, onClick: () -> Unit) {
 /** One word and the way back, joined to the top of the bar. It leaves by itself, or when it is swiped down. */
 @Composable
 fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -> Unit) {
-    val now = message ?: return
+    // While it leaves it still shows what it said.
+    var last by remember { mutableStateOf<Message?>(null) }
+    if (message != null) last = message
+    val now = last ?: return
     val look = LocalLook.current
     val edge = LocalEdge.current
     val gone by rememberUpdatedState(onGone)
     val rise = remember(now.id) { Animatable(28f) }
+    val clear = remember { Animatable(0f) }
+    val view = LocalView.current
     // People who need more time get it from the phone's accessibility settings.
     val patience = LocalContext.current.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.getRecommendedTimeoutMillis(5_000, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT) ?: 5_000
-    LaunchedEffect(now.id) { rise.animateTo(0f, Motion.rise()) }
-    LaunchedEffect(now.id) {
+    val here = message != null
+    LaunchedEffect(now.id, here) {
+        if (here) {
+            launch { clear.animateTo(1f, Motion.color()) }
+            rise.animateTo(0f, Motion.rise())
+        } else {
+            launch { rise.animateTo(28f, Motion.color()) }
+            clear.animateTo(0f, Motion.color())
+            last = null
+        }
+    }
+    LaunchedEffect(now.id, here) {
         delay(patience.toLong())
-        gone(now)
+        if (here) gone(now)
     }
     val seam = Frost(look.seam, 24.dp, 1f, 1f)
     // The gap to the bar is frosted as well, so no text shows through it.
-    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp + edge.bottom).fillMaxWidth().height(12.dp).glass(behind, seam, Soft(0.dp), Color.Unspecified))
+    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp + edge.bottom).fillMaxWidth().height(12.dp).graphicsLayer { alpha = clear.value }.glass(behind, seam, Soft(0.dp), Color.Unspecified))
     BoxWithConstraints(
-        Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp + edge.bottom).fillMaxWidth().graphicsLayer { translationY = rise.value.dp.toPx() }
-            .glass(behind, look.bar, Soft(Corner.strip, Corner.strip, Corner.joined, Corner.joined))
+        Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp + edge.bottom).fillMaxWidth().graphicsLayer { translationY = rise.value.dp.toPx(); alpha = clear.value }
+            .glass(behind, look.bar, Soft(Corner.strip, Corner.strip, Corner.joined, Corner.joined), moved = { rise.value })
             .pointerInput(now.id) {
                 var way = 0f
                 detectVerticalDragGestures(onDragStart = { way = 0f }, onDragEnd = { if (way > 12.dp.toPx()) gone(now) }) { _, by -> way += by }
@@ -129,6 +156,7 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
                 stringResource(
                     when (now.word) {
                         Word.Saved -> R.string.saved
+                        Word.Changed -> R.string.changed
                         Word.NotSaved -> R.string.not_saved
                         Word.Added -> R.string.added
                         Word.Removed -> R.string.removed
@@ -139,7 +167,7 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
                 Type.bodyMedium, Modifier.weight(1f),
             )
             val tint = LocalTint.current
-            Press({ gone(now); now.back() }, size = Modifier.width(button).heightIn(min = 32.dp), radius = Corner.inStrip, color = tint.container) {
+            Press({ view.takeBack(); gone(now); now.back() }, size = Modifier.width(button).heightIn(min = 32.dp), radius = Corner.inStrip, color = tint.container) {
                 Label(stringResource(if (now.word == Word.NotSaved) R.string.save else R.string.undo), Type.label, color = tint.onContainer)
             }
         }
@@ -164,11 +192,12 @@ fun PageTitle(text: String) = Label(text, Type.display.fixed(), Modifier.semanti
 @Composable
 fun TwoTitles(first: String, second: String, secondOn: Boolean, onChoose: (Boolean) -> Unit) {
     val look = LocalLook.current
+    val view = LocalView.current
     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         listOf(first to false, second to true).forEach { (name, isSecond) ->
             val on = isSecond == secondOn
-            val color by androidx.compose.animation.animateColorAsState(if (on) look.text else look.muted, Motion.color())
-            Box(Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onChoose(isSecond) }.semantics { this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = on; heading() }) { Label(name, Type.display.fixed(1.1f), color = color) }
+            val color by animateColorAsState(if (on) look.text else look.muted, Motion.color())
+            Box(Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { if (!on) view.choose(); onChoose(isSecond) }.semantics { this[androidx.compose.ui.semantics.SemanticsProperties.Selected] = on; heading() }) { Label(name, Type.display.fixed(1.1f), color = color) }
         }
     }
 }
@@ -178,12 +207,13 @@ fun TwoTitles(first: String, second: String, secondOn: Boolean, onChoose: (Boole
 fun Segments(names: List<String>, selected: Int?, modifier: Modifier = Modifier, height: Dp = 40.dp, onChoose: (Int) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
+    val view = LocalView.current
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
         names.forEachIndexed { i, name ->
             val on = i == selected
             val end = height / 2
             Press(
-                { onChoose(i) }, Modifier.weight(1f), Modifier.fillMaxWidth().heightIn(min = height), end, color = if (on) tint.container else look.neutral, selected = if (selected == null) null else on,
+                { if (!on) view.choose(); onChoose(i) }, Modifier.weight(1f), Modifier.fillMaxWidth().heightIn(min = height), end, color = if (on) tint.container else look.neutral, selected = if (selected == null) null else on,
                 shape = { pressed ->
                     val left = pressed ?: if (on || i == 0) end else Corner.joined
                     val right = pressed ?: if (on || i == names.lastIndex) end else Corner.joined
@@ -196,6 +226,6 @@ fun Segments(names: List<String>, selected: Int?, modifier: Modifier = Modifier,
 
 /** A plain cover over everything below, for menus and the rating card. */
 @Composable
-fun BoxScope.Veil(color: Color, label: String, onClick: () -> Unit) {
-    Box(Modifier.matchParentSize().background(color).clickable(remember { MutableInteractionSource() }, null, onClickLabel = label, onClick = onClick))
+fun BoxScope.Veil(color: Color, label: String, shown: () -> Float = { 1f }, onClick: () -> Unit) {
+    Box(Modifier.matchParentSize().graphicsLayer { alpha = shown() }.background(color).clickable(remember { MutableInteractionSource() }, null, onClickLabel = label, onClick = onClick))
 }

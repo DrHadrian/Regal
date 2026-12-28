@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -97,7 +98,7 @@ fun SearchScreen(model: AppModel) {
 /** Own things are named shortly, new ones with their kind. */
 private fun LazyListScope.group(name: Int, titles: List<Title>, later: Boolean, model: AppModel) {
     item("group $name") { SectionTitle(stringResource(name), Modifier.padding(start = 16.dp, top = if (later) 24.dp else 0.dp, end = 16.dp, bottom = 8.dp)) }
-    items(titles, { it.id }) { title -> TitleRow(title, if (model.overview.wish(title.id) != null && name == R.string.in_library) stringResource(R.string.in_later, kindName(title.kind)) else if (name == R.string.new_titles) introduced(title) else underline(title, model.overview), { model.open(title) }) { End(title, model) } }
+    items(titles, { it.id }) { title -> TitleRow(title, if (model.overview.wish(title.id) != null && name == R.string.in_library) stringResource(R.string.in_later, kindName(title.kind)) else if (name == R.string.new_titles) introduced(title) else underline(title, model.overview), { model.open(title, "search $name") }, Modifier.animateItem(), "search $name") { End(title, model) } }
 }
 
 /** Own things show their score; everything else can be kept for later. */
@@ -106,6 +107,7 @@ private fun End(title: Title, model: AppModel) {
     val overview = model.overview
     val score = overview.score(title.id)
     val look = LocalLook.current
+    val view = LocalView.current
     val out = outOn(title, model.today())
     if (score != null || overview.known(title.id)) {
         ScoreOrCircle(title.name, score) { model.rate(title) }
@@ -113,7 +115,7 @@ private fun End(title: Title, model: AppModel) {
         val kept = overview.wish(title.id) != null
         if (out != null) Label(out, Type.label, color = look.muted)
         IconButton(
-            if (kept) R.drawable.ic_library_on else R.drawable.ic_library, stringResource(if (kept) R.string.no_longer_later else R.string.keep_for_later, title.name), { model.wish(title) },
+            if (kept) R.drawable.ic_library_on else R.drawable.ic_library, stringResource(if (kept) R.string.no_longer_later else R.string.keep_for_later, title.name), { view.toggle(!kept); model.wish(title) },
             Modifier.offset(x = 12.dp), if (kept) LocalTint.current.accent else look.muted,
         )
     }

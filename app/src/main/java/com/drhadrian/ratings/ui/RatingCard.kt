@@ -1,7 +1,11 @@
 package com.drhadrian.ratings.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -80,6 +84,7 @@ import com.drhadrian.ratings.Key
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Rated
 import com.drhadrian.ratings.Rating
+import com.drhadrian.ratings.Sort
 import com.drhadrian.ratings.shown
 import com.drhadrian.ratings.typed
 import java.time.Instant
@@ -93,18 +98,17 @@ import kotlinx.coroutines.launch
 /** What the row below the sentence shows. */
 private enum class Mode { Plain, Day, Note }
 
-private const val CLOSED = 560f
+const val CLOSED = 560f
 
-/** The card that rises over every page. [behind] is everything below it, with the bars. */
+/** The card that rises over every page. [behind] is everything below it, with the bars; [shift] how far it is down, for everybody who moves with it. */
 @Composable
-fun BoxScope.RatingCard(model: AppModel, behind: Behind) {
+fun BoxScope.RatingCard(model: AppModel, behind: Behind, shift: Animatable<Float, AnimationVector1D>) {
     val now = model.rating
     // While it leaves it still shows what it was about.
     var last by remember { mutableStateOf<Rating?>(null) }
     if (now != null) last = now
     val rating = last ?: return
     val open = now != null
-    val shift = remember { Animatable(CLOSED) }
     LaunchedEffect(open) {
         if (open) {
             shift.animateTo(0f, Motion.cardIn())
@@ -134,7 +138,7 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind) {
     Tinted(tintFor(model, rating.title)) {
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(card).offset(y = -lift).graphicsLayer { translationY = shift.value.dp.toPx() }
-                .glass(behind, look.card, shape)
+                .glass(behind, look.card, shape, moved = { shift.value })
                 .drawBehind { clipRect(bottom = 280.dp.toPx()) { inset(0f, 0f, 0f, size.height - 280.dp.toPx()) { halo(rating.value, look.dark) } } }
                 .semantics { paneTitle = pane }
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -142,13 +146,14 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind) {
                     var way = 0f
                     var began = 0L
                     var last = 0L
+                    var ready = false
                     val back = {
                         dragged = false
                         scope.launch { shift.animateTo(0f, Motion.cardIn()) }
                         Unit
                     }
                     detectVerticalDragGestures(
-                        onDragStart = { way = 0f; began = 0L; dragged = true },
+                        onDragStart = { way = 0f; began = 0L; ready = false; dragged = true },
                         onDragCancel = back,
                         onDragEnd = {
                             val fast = way > 40 && way / (last - began).coerceAtLeast(1) > 0.6f
@@ -159,6 +164,11 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind) {
                         if (began == 0L) began = change.previousUptimeMillis
                         last = change.uptimeMillis
                         way += by / density.density
+                        val far = way > 120
+                        if (far != ready) {
+                            ready = far
+                            view.threshold(far)
+                        }
                         scope.launch { shift.snapTo(way.coerceAtLeast(0f)) }
                     }
                 },
@@ -170,12 +180,13 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind) {
 private fun BoxScope.Content(model: AppModel, rating: Rating, name: String, dragged: Boolean, shift: () -> Float, onSave: () -> Unit) {
     val look = LocalLook.current
     val today = model.today()
+    val view = LocalView.current
     var mode by remember(rating.title.id, rating.part?.id) { mutableStateOf(Mode.Plain) }
     var picking by remember { mutableStateOf(false) }
     val (lower, higher) = remember(model.overview, rating.value, rating.title.id, rating.part?.id) { model.overview.neighbours(rating.value, Key(rating.title.id, rating.part?.id)) }
 
     Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(40.dp, 4.dp).clip(Soft(Corner.hairline)).background(look.text.copy(alpha = 0.45f)))
-    Hint(rating.touched, dragged, shift)
+    Hint(rating, dragged, shift)
     if (lower != null) Neighbour(lower, Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 76.dp))
     if (higher != null) Neighbour(higher, Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = 76.dp))
     HeroNumber(rating.value, model::set, Modifier.align(Alignment.TopCenter).padding(top = 36.dp).size(236.dp, 152.dp))
@@ -189,7 +200,7 @@ private fun BoxScope.Content(model: AppModel, rating: Rating, name: String, drag
         Type.labelMedium, Modifier.align(Alignment.TopCenter).padding(start = 16.dp, top = 188.dp, end = 16.dp).fillMaxWidth(), align = TextAlign.Center,
     )
     Box(Modifier.align(Alignment.TopCenter).padding(start = 24.dp, top = 232.dp, end = 24.dp).fillMaxWidth().height(48.dp), Alignment.Center) {
-        when (mode) {
+        AnimatedContent(mode, transitionSpec = { Moves.through() using SizeTransform(false) }, contentAlignment = Alignment.Center) { now -> when (now) {
             Mode.Plain -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val day = when_(rating.day, today)
                 GreyButton(day, R.drawable.ic_diary, { mode = Mode.Day }, label = stringResource(R.string.change_day, day))
@@ -204,24 +215,35 @@ private fun BoxScope.Content(model: AppModel, rating: Rating, name: String, drag
                 mode = Mode.Plain
             }
             Mode.Note -> NoteField(rating.note, model::setNote, stringResource(R.string.note_hint), focus = true) { mode = Mode.Plain }
-        }
+        } }
     }
     Row(Modifier.align(Alignment.TopCenter).padding(start = 24.dp, top = 304.dp, end = 24.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Step(R.drawable.ic_minus, stringResource(R.string.lower)) { model.set(rating.value - 1) }
+        Step(R.drawable.ic_minus, stringResource(R.string.lower)) { model.set(rating.value - 1); view.step(rating.value - 1) }
         Slider(rating.value, stringResource(R.string.score_for, name), Modifier.weight(1f), model::set)
-        Step(R.drawable.ic_add, stringResource(R.string.higher)) { model.set(rating.value + 1) }
+        Step(R.drawable.ic_add, stringResource(R.string.higher)) { model.set(rating.value + 1); view.step(rating.value + 1) }
     }
     val tint = LocalTint.current
     Press(onSave, Modifier.align(Alignment.TopCenter).padding(start = 24.dp, top = 376.dp, end = 24.dp).fillMaxWidth(), Modifier.fillMaxWidth().height(56.dp), Corner.inCard, color = tint.container) {
-        Label(stringResource(R.string.save), Type.bodySemibold, color = tint.onContainer)
+        Label(
+            stringResource(
+                when (rating.sort) {
+                    Sort.First -> R.string.save
+                    Sort.Change -> R.string.save_change
+                    Sort.Again -> R.string.save_again
+                },
+            ),
+            Type.bodySemibold, color = tint.onContainer,
+        )
     }
     IconButton(R.drawable.ic_close, stringResource(R.string.close_unsaved), model::cancel, Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), look.text.copy(alpha = 0.5f))
+    if (rating.sort == Sort.Change) IconButton(R.drawable.ic_delete, stringResource(R.string.remove_rating), { view.takeBack(); model.removeEntry() }, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp), look.text.copy(alpha = 0.5f))
     if (picking) DayPicker(rating.day, today, { picking = false }, model::setDay)
 }
 
-/** It explains once and goes; while the card is dragged it is clear. */
+/** It explains once and goes; while the card is dragged it is clear. Otherwise it says what is being done when there already is a rating. */
 @Composable
-private fun BoxScope.Hint(touched: Boolean, dragged: Boolean, shift: () -> Float) {
+private fun BoxScope.Hint(rating: Rating, dragged: Boolean, shift: () -> Float) {
+    val touched = rating.touched
     var quiet by remember { mutableStateOf(false) }
     LaunchedEffect(touched) {
         quiet = false
@@ -230,10 +252,16 @@ private fun BoxScope.Hint(touched: Boolean, dragged: Boolean, shift: () -> Float
             quiet = true
         }
     }
-    val alpha by animateFloatAsState(if (!touched) 0f else if (dragged) 1f else if (quiet) 0f else 0.65f, Motion.hint())
     val far = dragged && shift() > 120
-    // Not for TalkBack: there the button says the same.
-    if (alpha > 0) Label(stringResource(if (far) R.string.let_go else R.string.swipe_to_save), Type.hintRegular, Modifier.align(Alignment.TopCenter).padding(top = 22.dp).alpha(alpha))
+    val text = when {
+        touched && far -> R.string.let_go
+        touched && (dragged || !quiet) -> R.string.swipe_to_save
+        rating.sort == Sort.Change -> R.string.changing
+        rating.sort == Sort.Again -> R.string.another
+        else -> null
+    }
+    val alpha by animateFloatAsState(if (dragged) 1f else 0.65f, Motion.hint())
+    Crossfade(text, Modifier.align(Alignment.TopCenter).padding(top = 22.dp).alpha(alpha), Motion.hint()) { if (it != null) Label(stringResource(it), Type.hintRegular) }
 }
 
 @Composable
@@ -283,9 +311,8 @@ private fun HeroNumber(value: Int, onChange: (Int) -> Unit, modifier: Modifier) 
 @Composable
 private fun Step(icon: Int, label: String, onClick: () -> Unit) {
     val tint = LocalTint.current
-    val view = LocalView.current
     val focus = LocalFocusManager.current
-    Press({ focus.clearFocus(); onClick(); view.step(1) }, size = Modifier.size(40.dp), radius = 20.dp, color = tint.container, label = label) { Glyph(icon, Modifier.size(20.dp), tint.onContainer) }
+    Press({ focus.clearFocus(); onClick() }, size = Modifier.size(40.dp), radius = 20.dp, color = tint.container, label = label) { Glyph(icon, Modifier.size(20.dp), tint.onContainer) }
 }
 
 @Composable

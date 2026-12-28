@@ -1,8 +1,15 @@
 package com.drhadrian.ratings.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,10 +45,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -92,7 +101,7 @@ fun tintFor(model: AppModel, title: Title?): Tint {
 }
 
 @Composable
-fun DetailScreen(model: AppModel, title: Title) {
+fun DetailScreen(model: AppModel, title: Title, from: String? = null) {
     val look = LocalLook.current
     val behind = rememberBehind()
     val overview = model.overview
@@ -109,7 +118,7 @@ fun DetailScreen(model: AppModel, title: Title) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = endOf(false))) {
-                item("hero") { Hero(model, title, season) }
+                item("hero") { Hero(model, title, season, from) }
                 if (wish != null && (writing || wish.note.isNotBlank())) item("reason") { Reason(wish.note, writing, { writing = true }) { model.setReason(title, it); writing = false } }
                 if (title.parts.isEmpty() && model.loading[title.id] == true && title.kind != Kind.Film) item("waiting") { Waiting(4, Modifier.padding(top = 8.dp)) }
                 model.problems[title.id]?.let { problem ->
@@ -120,13 +129,19 @@ fun DetailScreen(model: AppModel, title: Title) {
                     items(title.parts, { "part ${it.id}" }) { TrackRow(model, title, it) }
                 } else if (title.parts.isNotEmpty()) {
                     item("episodes") { EpisodesTitle(seasons, season) { chosen = it } }
-                    items(title.parts.filter { it.season == season }, { "part ${it.id}" }) { EpisodeRow(model, title, it, it == upNext, today) }
+                    items(title.parts.filter { it.season == season }, { "part ${it.id}" }) { Box(Modifier.animateItem()) { EpisodeRow(model, title, it, it == upNext, today) } }
                 }
                 if (history.isNotEmpty()) {
-                    item("history") { DetailTitle(stringResource(R.string.your_ratings), title.kind == Kind.Film) }
+                    item("history") {
+                        Row(Modifier.animateItem().padding(top = if (title.kind == Kind.Film) 20.dp else 18.dp, end = 16.dp, bottom = 4.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SectionTitle(stringResource(R.string.your_ratings), Modifier.weight(1f).padding(start = 16.dp))
+                            // Changing a rating and rating something once more are two different things.
+                            Press({ model.rate(title, again = true) }, Modifier.height(40.dp), Modifier.heightIn(min = 40.dp), Corner.panel, color = look.neutral) { Label(stringResource(R.string.rate_again), Type.label, Modifier.padding(horizontal = 16.dp)) }
+                        }
+                    }
                     items(history, { "rating ${it.id}" }) { entry ->
                         val day = LocalDate.ofEpochDay(entry.day)
-                        LineRow(Modifier.padding(start = 16.dp).pressRow { model.rate(title, null, day) }) {
+                        LineRow(Modifier.animateItem().padding(start = 16.dp).pressRow { model.rate(title, null, entry) }) {
                             Label(when_(day, today), Type.body, Modifier.weight(1f))
                             entry.score?.let { Number(it, Type.medium) }
                         }
@@ -141,8 +156,11 @@ fun DetailScreen(model: AppModel, title: Title) {
         if (menu) {
             BackHandler { menu = false }
             Veil(Color.Transparent, stringResource(R.string.close)) { menu = false }
-            Menu(model, title, upNext, behind, Modifier.align(Alignment.TopEnd).padding(top = top + 56.dp, end = 16.dp), { writing = true }) { menu = false }
         }
+        // Material's menus open from the corner of their button.
+        AnimatedVisibility(
+            menu, Modifier.align(Alignment.TopEnd).padding(top = top + 56.dp, end = 16.dp), scaleIn(Motion.press(), 0.8f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
+        ) { Menu(model, title, upNext, behind, Modifier, { writing = true }) { menu = false } }
     }
 }
 
@@ -177,6 +195,7 @@ private fun Menu(model: AppModel, title: Title, upNext: Part?, behind: Behind, m
         if (model.saved(title.id)) entry(R.drawable.ic_library, R.string.show_in_library) { model.showsLater = overview.wish(title.id) != null; model.choose(Tab.Library) }
         if (overview.wish(title.id) != null) entry(R.drawable.ic_edit, R.string.write_reason, onWrite)
         if (upNext != null) entry(R.drawable.ic_done, R.string.next_seen) { model.tick(title, upNext) }
+        if (overview.score(title.id) != null) entry(R.drawable.ic_add, R.string.rate_again) { model.rate(title, again = true) }
         if (overview.score(title.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title) }
         if (model.saved(title.id)) entry(R.drawable.ic_delete, R.string.remove_title) { model.remove(title) }
         entry(R.drawable.ic_search, R.string.look_up_again) { model.refresh(title.id, true) }
@@ -196,10 +215,10 @@ private fun Reason(note: String, writing: Boolean, onWrite: () -> Unit, onDone: 
 }
 
 @Composable
-private fun Hero(model: AppModel, title: Title, season: Int) {
+private fun Hero(model: AppModel, title: Title, season: Int, from: String?) {
     val behind = rememberBehind()
     val height = 440.dp + LocalEdge.current.top
-    BoxWithConstraints(Modifier.fillMaxWidth().height(height)) {
+    BoxWithConstraints(Modifier.shared(from?.let { "$it ${title.id}" }, 0.dp).fillMaxWidth().height(height)) {
         val wide = maxWidth
         Box(Modifier.fillMaxSize().clipToBounds().behind(behind, LocalLook.current.raised)) {
             if (title.kind == Kind.Music) {
@@ -252,7 +271,9 @@ private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: B
             }
         }
         if (score != null) {
-            Press({ model.rate(title) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) { Label(shown(score), Type.panel.fixed(1.1f), Modifier.padding(horizontal = 12.dp)) }
+            Press({ model.rate(title) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) {
+                AnimatedContent(score, transitionSpec = { Moves.roll(targetState > initialState) using SizeTransform(false) }) { Label(shown(it), Type.panel.fixed(1.1f), Modifier.padding(horizontal = 12.dp)) }
+            }
         }
     }
 }
@@ -261,13 +282,14 @@ private fun BoxScope.Panel(model: AppModel, title: Title, season: Int, behind: B
 @Composable
 private fun Choices(model: AppModel, title: Title, out: String?) {
     val overview = model.overview
+    val view = LocalView.current
     BoxWithConstraints {
         val gap = if (maxWidth < 320.dp) 8.dp else 16.dp
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
                 val seen = overview.latest(title.id)?.let { it.score == null } == true
-                GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
-                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { model.tick(title) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
+                GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { view.toggle(overview.wish(title.id) == null); model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
+                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { view.toggle(!seen); model.tick(title) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
             }
             if (out == null) TintButton(stringResource(R.string.rate), { model.rate(title) }) else Label(out, Type.labelMedium, Modifier.padding(end = 4.dp))
         }
@@ -299,6 +321,7 @@ private fun TrackRow(model: AppModel, title: Title, part: Part) {
 @Composable
 private fun EpisodesTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val view = LocalView.current
     Box(Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp).fillMaxWidth().heightIn(min = 40.dp)) {
         SectionTitle(stringResource(R.string.episodes_title), Modifier.align(Alignment.CenterStart))
         if (seasons.size > 1) {
@@ -309,7 +332,7 @@ private fun EpisodesTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Un
                         Glyph(R.drawable.ic_down, Modifier.size(20.dp))
                     }
                 }
-                if (open) SeasonMenu(seasons, season, { open = false }) { open = false; onChoose(it) }
+                if (open) SeasonMenu(seasons, season, { open = false }) { open = false; view.choose(); onChoose(it) }
             }
         }
     }

@@ -1,6 +1,8 @@
 package com.drhadrian.ratings
 
 import android.graphics.Bitmap
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -9,7 +11,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -52,7 +54,7 @@ private class Pretend(private val titles: List<Title>) : Source {
 @RunWith(AndroidJUnit4::class)
 class ScreenTest {
     @get:Rule
-    val screen = createComposeRule()
+    val screen = createAndroidComposeRule<ComponentActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val today = LocalDate.of(2026, 12, 27)
@@ -216,12 +218,64 @@ class ScreenTest {
         // The card comes down together with the phone's keyboard, which takes real time.
         Thread.sleep(800)
         shot("rating-card-filled")
-        screen.onNodeWithText("Save").performClick()
+        screen.onNodeWithText("Save change").performClick()
         screen.waitForIdle()
         assertNull(model.rating)
+        assertEquals("changed, not added", 2, model.overview.history("tide").size)
         assertEquals(listOf<Any?>(64, "Better at night", today.minusDays(1).toEpochDay()), model.overview.history("tide").first().let { listOf(it.score, it.note, it.day) })
         screen.onNodeWithText("Undo").performClick()
         assertEquals(87, model.overview.score("tide"))
+        tap("More")
+        shot("album-menu")
+        screen.onNodeWithText("Rate again").performClick()
+        shot("rating-card-again")
+        screen.onNodeWithText("Save new rating").performClick()
+        assertEquals(3, model.overview.history("tide").size)
+    }
+
+    /** Stops in the middle of a movement and takes a picture. */
+    private fun halfway(name: String, after: Long, start: () -> Unit) {
+        screen.mainClock.autoAdvance = false
+        start()
+        screen.mainClock.advanceTimeBy(after)
+        Thread.sleep(300)
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        screen.mainClock.autoAdvance = true
+        screen.waitForIdle()
+    }
+
+    @Test
+    fun goingThereAndBack() {
+        val model = show()
+        Thread.sleep(500)
+        halfway("move-open", 170) { screen.onNodeWithText("Lighthouse Shift").performClick() }
+        assertEquals(1, model.pages.size)
+        halfway("move-close", 170) { tap("Back") }
+        assertEquals(0, model.pages.size)
+        halfway("move-tab", 200) { tap("Library") }
+        screen.onNodeWithText("June, Repeating").performClick()
+        screen.waitForIdle()
+        val dispatcher = screen.activity.onBackPressedDispatcher
+        fun pull(by: Float) = BackEventCompat(300f * by, 800f, by, BackEventCompat.EDGE_LEFT)
+        screen.runOnUiThread { dispatcher.dispatchOnBackStarted(pull(0f)) }
+        screen.waitForIdle()
+        screen.runOnUiThread { dispatcher.dispatchOnBackProgressed(pull(0.7f)) }
+        shot("move-back-gesture")
+        screen.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        screen.waitForIdle()
+        assertEquals("letting go early stays", 1, model.pages.size)
+        screen.onNodeWithText("Change").assertExists()
+        screen.runOnUiThread { dispatcher.dispatchOnBackStarted(pull(0f)); dispatcher.dispatchOnBackProgressed(pull(0.9f)) }
+        screen.waitForIdle()
+        screen.runOnUiThread { dispatcher.onBackPressed() }
+        screen.waitForIdle()
+        assertEquals(0, model.pages.size)
+        screen.onNodeWithText("North of Quiet").assertExists()
+        shot("move-after")
+        screen.runOnUiThread { dispatcher.onBackPressed() }
+        screen.waitForIdle()
+        assertEquals("back ends at home", Tab.Home, model.tab)
     }
 
     @Test

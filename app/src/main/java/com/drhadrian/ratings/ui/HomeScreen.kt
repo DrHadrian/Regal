@@ -59,21 +59,21 @@ fun HomeScreen(model: AppModel) {
                     item { Empty(stringResource(R.string.empty_home), stringResource(R.string.empty_home_text), button = stringResource(R.string.add_something), onClick = model::add) }
                 }
                 suggestion?.let { (title, entry) ->
-                    item("suggestion") { Rising(0) { Suggestion(title, whenFinished(entry, today), { model.open(title) }) { model.rate(title) } } }
+                    item("suggestion") { Rising(0) { Suggestion(title, whenFinished(entry, today), { model.open(title, "suggestion") }) { model.rate(title) } } }
                 }
                 if (watching.isNotEmpty()) {
                     item("watching") {
                         Rising(0) {
                             Group(stringResource(R.string.still_watching), { model.choose(Tab.Library) }) {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(watching, { it.title.id }) { WatchingCard(it) { model.open(it.title) } }
+                                    items(watching, { it.title.id }) { WatchingCard(it) { model.open(it.title, "watching") } }
                                 }
                             }
                         }
                     }
                 }
-                if (best.isNotEmpty()) item("best") { Rising(1) { Group(stringResource(R.string.best_this_year), { model.choose(Tab.Library) }) { TileRow(best, model) } } }
-                if (monthly.isNotEmpty()) item("month") { Rising(2) { Group(stringResource(R.string.rated_in, monthName(month, today)), { model.choose(Tab.Diary) }) { TileRow(monthly, model) } } }
+                if (best.isNotEmpty()) item("best") { Rising(1) { Group(stringResource(R.string.best_this_year), { model.choose(Tab.Library) }) { TileRow(best, model, "best") } } }
+                if (monthly.isNotEmpty()) item("month") { Rising(2) { Group(stringResource(R.string.rated_in, monthName(month, today)), { model.choose(Tab.Diary) }) { TileRow(monthly, model, "month") } } }
             }
         }
         Header(behind, 92.dp, { PageTitle(stringResource(R.string.home)) }, { IconButton(R.drawable.ic_profile, stringResource(R.string.about_app), model::openAbout) })
@@ -115,7 +115,7 @@ private fun Suggestion(title: Title, text: String, onOpen: () -> Unit, onRate: (
         Modifier.padding(horizontal = 16.dp).pressCard(onOpen).fillMaxWidth().heightIn(min = 72.dp).clip(Soft(Corner.panel)).background(look.raised).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Picture(title.picture, title.name, Modifier.size(56.dp), Corner.onPicture)
+        Picture(title.picture, title.name, Modifier.shared("suggestion ${title.id}", Corner.onPicture).size(56.dp), Corner.onPicture)
         Column(Modifier.weight(1f)) {
             Label(title.name, Type.bodySemibold)
             Label(text, Type.caption, color = look.muted)
@@ -128,7 +128,7 @@ private fun Suggestion(title: Title, text: String, onOpen: () -> Unit, onRate: (
 private fun WatchingCard(watching: Watching, onClick: () -> Unit) {
     val look = LocalLook.current
     val behind = rememberBehind()
-    Box(Modifier.pressCard(onClick).size(256.dp, 308.dp).clip(Soft(Corner.panel))) {
+    Box(Modifier.pressCard(onClick).shared("watching ${watching.title.id}", Corner.panel).size(256.dp, 308.dp).clip(Soft(Corner.panel))) {
         Box(Modifier.fillMaxSize().behind(behind, look.raised)) { Picture(watching.title.picture, watching.title.name, Modifier.fillMaxSize()) }
         Column(Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().glass(behind, look.panel, Soft(Corner.onPicture)).padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 11.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -148,11 +148,11 @@ private fun WatchingCard(watching: Watching, onClick: () -> Unit) {
 fun nameOf(part: Part): String = part.name.ifBlank { stringResource(R.string.episode, part.number) }
 
 @Composable
-private fun TileRow(titles: List<Title>, model: AppModel) {
+private fun TileRow(titles: List<Title>, model: AppModel, from: String) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(titles, { it.id }) { title ->
-            Column(Modifier.pressCard { model.open(title) }.width(144.dp)) {
-                Cover(title, model.overview.score(title.id), ChipSize.Small, Modifier.size(144.dp))
+            Column(Modifier.animateItem().pressCard { model.open(title, from) }.width(144.dp)) {
+                Cover(title, model.overview.score(title.id), ChipSize.Small, Modifier.size(144.dp), from = from)
                 Label(title.name, Type.labelMedium, Modifier.padding(top = 8.dp))
                 Label(underline(title, model.overview), Type.caption, color = LocalLook.current.muted)
             }
@@ -162,9 +162,9 @@ private fun TileRow(titles: List<Title>, model: AppModel) {
 
 /** A picture with the score in its corner. */
 @Composable
-fun Cover(title: Title, score: Int?, chip: ChipSize, modifier: Modifier = Modifier, words: String? = null) {
+fun Cover(title: Title, score: Int?, chip: ChipSize, modifier: Modifier = Modifier, words: String? = null, from: String? = null) {
     val behind = rememberBehind()
-    Box(modifier.clip(Soft(Corner.panel))) {
+    Box(Modifier.shared(from?.let { "$it ${title.id}" }, Corner.panel).then(modifier).clip(Soft(Corner.panel))) {
         Box(Modifier.fillMaxSize().behind(behind, LocalLook.current.raised)) { Picture(title.picture, title.name, Modifier.fillMaxSize()) }
         if (score != null) Chip(behind, chip, Modifier.align(Alignment.BottomEnd).padding(8.dp), score)
         if (words != null) Chip(behind, ChipSize.Small, Modifier.align(Alignment.BottomEnd).padding(8.dp), text = words)
@@ -173,9 +173,9 @@ fun Cover(title: Title, score: Int?, chip: ChipSize, modifier: Modifier = Modifi
 
 /** A large tile for grids of two columns. */
 @Composable
-fun Tile(title: Title, second: String, score: Int?, modifier: Modifier = Modifier, words: String? = null, onClick: () -> Unit) {
+fun Tile(title: Title, second: String, score: Int?, modifier: Modifier = Modifier, words: String? = null, from: String? = null, onClick: () -> Unit) {
     Column(modifier.pressCard(onClick)) {
-        Cover(title, score, ChipSize.Large, Modifier.fillMaxWidth().aspectRatio(1f), words)
+        Cover(title, score, ChipSize.Large, Modifier.fillMaxWidth().aspectRatio(1f), words, from)
         Label(title.name, Type.bodySemibold, Modifier.padding(top = 8.dp))
         Label(second, Type.caption, color = LocalLook.current.muted)
     }

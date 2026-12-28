@@ -2,7 +2,20 @@ package com.drhadrian.ratings.ui
 
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,9 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -39,9 +52,13 @@ import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.Page
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Tab
+import com.drhadrian.ratings.ui.Moves.beside
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+/** The add button grows from its own place. */
+private val AT_BUTTON = TransformOrigin(0.88f, 0.88f)
 
 /** Everything on the screen, from back to front: page, add button, bar with its message, rating card. */
 @Composable
@@ -61,6 +78,7 @@ fun Root(model: AppModel) {
         Box(Modifier.fillMaxSize().background(look.page), Alignment.TopCenter) {
             Tinted(if (title != null) tintFor(model, title) else look.app) {
                 val below = rememberBehind()
+                val card = remember { Animatable(CLOSED) }
                 var hidden by remember { mutableStateOf(false) }
                 Box(Modifier.widthIn(max = 599.dp).fillMaxSize()) {
                     Box(Modifier.fillMaxSize().behind(below, look.page)) {
@@ -69,13 +87,16 @@ fun Root(model: AppModel) {
                         LaunchedEffect(model.tab, page, model.showsLater) { hidden = false }
                         Box(Modifier.fillMaxSize().behind(content, look.page).nestedScroll(watching(model) { hidden = it })) {
                             Pages(model)
-                            if (add) AddButton(hidden, model.message != null) { model.add() }
+                            AnimatedVisibility(add, Modifier.matchParentSize(), scaleIn(Motion.press(), 0.4f, AT_BUTTON) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.4f, AT_BUTTON) + fadeOut(Motion.color())) {
+                                Box(Modifier.fillMaxSize()) { AddButton(hidden, model.message != null) { model.add() } }
+                            }
                         }
                         MessageStrip(content, model.message, model::forget)
                         NavigationBar(content, model.selected, model.message != null) { model.choose(it) }
-                        if (model.rating != null) Veil(look.scrim, stringResource(R.string.close_unsaved), model::cancel)
+                        // It gets lighter as the card is pulled down.
+                        if (model.rating != null || card.value < CLOSED) Veil(look.scrim, stringResource(R.string.close_unsaved), { (1 - card.value / 500).coerceIn(0f, 1f) }, model::cancel)
                     }
-                    RatingCard(model, below)
+                    RatingCard(model, below, card)
                 }
             }
         }
@@ -114,7 +135,18 @@ private fun watching(model: AppModel, onHide: (Boolean) -> Unit): NestedScrollCo
     }
 }
 
-/** The page on top, and while going back the one below it. */
+/** Where we are: a main page, or [depth] pages further in. */
+private data class Place(val tab: Tab, val depth: Int, val page: Page?) {
+    val key: String get() = if (page == null) tab.name else "$depth $page"
+}
+
+private fun placeOf(model: AppModel, depth: Int = model.pages.size) = Place(model.tab, depth, model.pages.getOrNull(depth - 1))
+
+/**
+ * Main pages fade through each other, and a title grows out of its picture and goes back into it.
+ * The back gesture shrinks the page and shows what lies below, as long as the finger moves.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Pages(model: AppModel) {
     val look = LocalLook.current
@@ -122,41 +154,68 @@ private fun Pages(model: AppModel) {
     val scope = rememberCoroutineScope()
     val back = remember { Animatable(0f) }
     var side by remember { mutableFloatStateOf(1f) }
-    val depth = model.pages.size
-    PredictiveBackHandler(depth > 0) { events ->
+    // The page that is being pulled away, until it is gone.
+    var pulled by remember { mutableStateOf<Place?>(null) }
+    val place = placeOf(model)
+    val state = remember { SeekableTransitionState(place) }
+    LaunchedEffect(place) {
+        if (state.currentState != place || state.targetState != place) state.animateTo(place)
+        pulled = null
+        back.snapTo(0f)
+    }
+    PredictiveBackHandler(place.depth > 0) { events ->
         try {
             events.collect {
+                if (pulled == null) {
+                    pulled = place
+                    state.seekTo(0f, placeOf(model, place.depth - 1))
+                }
                 side = if (it.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
                 back.snapTo(it.progress)
             }
             model.back()
-            back.snapTo(0f)
         } catch (e: CancellationException) {
-            scope.launch { back.animateTo(0f, Motion.press()) }
+            scope.launch {
+                back.animateTo(0f, Motion.press())
+                state.snapTo(place)
+                pulled = null
+            }
             throw e
         }
     }
-    PredictiveBackHandler(depth == 0 && model.tab != Tab.Home) { events ->
+    PredictiveBackHandler(place.depth == 0 && place.tab != Tab.Home) { events ->
         events.collect { }
         model.choose(Tab.Home)
     }
-    val going = back.value > 0 && depth > 0
-    Box(Modifier.fillMaxSize()) {
-        if (depth == 0 || going) {
-            val under = model.pages.getOrNull(depth - 2)
-            Box(Modifier.fillMaxSize().alpha(if (going) 0.55f else 1f)) {
-                if (depth == 0 || under == null) holder.SaveableStateProvider(model.tab.name) { TabPage(model, model.tab) } else holder.SaveableStateProvider("${depth - 2} $under") { PageOf(model, under) }
-            }
-        }
-        val top = model.pages.lastOrNull()
-        if (top != null) {
-            val key = "${depth - 1} $top"
-            val moved = if (going) Modifier.graphicsLayer {
+    SharedTransitionLayout(Modifier.fillMaxSize()) {
+        rememberTransition(state).AnimatedContent(
+            Modifier.fillMaxSize(),
+            transitionSpec = {
+                val deeper = targetState.depth > initialState.depth
+                val change = when {
+                    pulled != null -> EnterTransition.None togetherWith fadeOut(tween(200))
+                    initialState.depth == 0 && targetState.depth == 0 || initialState.tab != targetState.tab -> Moves.through()
+                    ((if (deeper) targetState else initialState).page as? Page.Of)?.from != null -> Moves.growOut()
+                    else -> beside(deeper)
+                }
+                // The deeper page always lies on top.
+                change.apply { targetContentZIndex = targetState.depth.toFloat() }
+            },
+            contentKey = { it.key },
+        ) { shown ->
+            val moves = shown.key == pulled?.key
+            val pushed = if (moves) Modifier.graphicsLayer {
                 translationX = side * 28.dp.toPx() * back.value
                 scaleX = 1 - 0.1f * back.value
                 scaleY = scaleX
             }.dropShadow(Soft(Corner.screen), Shadow(40.dp, Black.copy(alpha = 0.3f), offset = DpOffset(0.dp, 8.dp))).graphicsLayer { shape = Soft(Corner.screen * back.value); clip = true } else Modifier
-            Box(moved.fillMaxSize().background(look.page)) { holder.SaveableStateProvider(key) { PageOf(model, top) } }
+            val below = if (pulled != null && !moves) Modifier.graphicsLayer { alpha = if (state.fraction > 0) 0.55f + 0.45f * state.fraction else 0.55f } else Modifier
+            // While a finger moves the page, its picture belongs to it and doesn't travel on its own.
+            CompositionLocalProvider(LocalJourney provides if (pulled == null) this@SharedTransitionLayout else null, LocalStage provides this) {
+                Box(pushed.then(below).fillMaxSize().background(look.page)) {
+                    holder.SaveableStateProvider(shown.key) { if (shown.page == null) TabPage(model, shown.tab) else PageOf(model, shown.page) }
+                }
+            }
         }
     }
 }
@@ -171,6 +230,6 @@ private fun TabPage(model: AppModel, tab: Tab) = when (tab) {
 
 @Composable
 private fun PageOf(model: AppModel, page: Page) = when (page) {
-    is Page.Of -> model.known(page.id)?.let { DetailScreen(model, it) } ?: Unit
+    is Page.Of -> model.known(page.id)?.let { DetailScreen(model, it, page.from) } ?: Unit
     Page.About -> AboutScreen(model::back)
 }

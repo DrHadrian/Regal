@@ -116,29 +116,69 @@ class AppModelTest {
         assertEquals(today, model.rating!!.day)
     }
 
+    private fun AppModel.give(value: Int, day: LocalDate = rating!!.day) {
+        set(value)
+        setDay(day)
+        save()
+    }
+
     @Test
-    fun `a second score on the same day corrects the first, on another day both stay`() = test {
+    fun `changing a rating never writes a second one, not even with another day`() = test {
         val model = model()
-        for ((value, day) in listOf(50 to today, 60 to today, 70 to today.minusDays(1))) {
-            model.rate(film)
-            model.set(value)
-            model.setDay(day)
-            model.save()
-        }
-        assertEquals(listOf(60, 70), model.overview.history("f").map { it.score })
+        model.rate(film)
+        assertEquals(Sort.First, model.rating!!.sort)
+        model.setNote("cold")
+        model.give(50)
+        model.rate(film)
+        assertEquals(Sort.Change, model.rating!!.sort)
+        assertEquals("cold", model.rating!!.note)
+        model.give(50, today.minusDays(4))
+        assertEquals(Word.Changed, model.message!!.word)
+        assertEquals(listOf(today.toEpochDay() - 4), store.kept.entries.map { it.day })
+        model.rate(film)
+        assertEquals("the card shows the day of the rating", today.minusDays(4), model.rating!!.day)
+        model.give(60)
+        assertEquals(listOf(60 to today.toEpochDay() - 4), store.kept.entries.map { it.score to it.day })
+        model.message!!.back()
+        assertEquals(50, model.overview.score("f"))
+    }
+
+    @Test
+    fun `rating again keeps the old one, also on the same day, and any of them can be changed or removed`() = test {
+        val model = model()
+        model.rate(film)
+        model.give(50, today.minusDays(9))
+        model.rate(film, again = true)
+        assertEquals(listOf<Any?>(Sort.Again, today, "", 50), model.rating!!.let { listOf(it.sort, it.day, it.note, it.value) })
+        model.give(70)
+        model.rate(film, again = true)
+        model.give(80)
+        assertEquals(listOf(80, 70, 50), model.overview.history("f").map { it.score })
+        model.rate(film, entry = model.overview.history("f").last())
+        model.give(40)
+        assertEquals(listOf(80, 70, 40), model.overview.history("f").map { it.score })
+        model.rate(film, entry = model.overview.history("f")[1])
+        model.removeEntry()
+        assertEquals(listOf(80, 40), model.overview.history("f").map { it.score })
+        assertEquals(Word.Removed, model.message!!.word)
+        model.message!!.back()
+        assertEquals(3, store.kept.entries.size)
     }
 
     @Test
     fun `something seen without a score is rated for that day`() = test {
         val model = model(Library(listOf(film), listOf(Entry(1, "f", day = today.toEpochDay() - 3))))
         model.rate(film)
+        assertEquals(Sort.First, model.rating!!.sort)
         assertEquals(today.minusDays(3), model.rating!!.day)
-        model.set(80)
-        model.save()
+        model.give(80)
         assertEquals(1, store.kept.entries.size)
+        // Seen once more: that is a new entry, and its score belongs to it.
+        model.tick(film)
         model.rate(film)
-        assertEquals("the next one is new", today, model.rating!!.day)
-        assertEquals(80, model.rating!!.value)
+        assertEquals(Sort.Again to 80, model.rating!!.sort to model.rating!!.value)
+        model.give(90)
+        assertEquals(listOf(90, 80), model.overview.history("f").map { it.score })
     }
 
     @Test

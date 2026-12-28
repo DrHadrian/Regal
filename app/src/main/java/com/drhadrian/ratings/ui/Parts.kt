@@ -1,6 +1,7 @@
 package com.drhadrian.ratings.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -133,7 +134,8 @@ fun Press(
     val focused by touch.collectIsFocusedAsState()
     val corner by animateDpAsState(if (pressed) Corner.pressed else radius, Motion.press())
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, Motion.press())
-    val form = if (shape != null) shape(if (pressed) Corner.pressed else null) else Soft(corner)
+    val form = if (shape != null) shape(if (pressed) Corner.pressed else null).moving() else Soft(corner)
+    val ground by animateColorAsState(color, Motion.color())
     Box(
         modifier.defaultMinSize(48.dp, 48.dp).clickable(touch, null, enabled, role = role, onClick = onClick).semantics {
             if (label != null) contentDescription = label
@@ -141,8 +143,18 @@ fun Press(
         },
         Alignment.Center,
     ) {
-        Box(size.graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, radius).clip(form).background(color), Alignment.Center, content = content)
+        Box(size.graphicsLayer { scaleX = scale; scaleY = scale }.ring(focused, radius).clip(form).background(ground), Alignment.Center, content = content)
     }
+}
+
+/** The same form, but each corner takes its time. */
+@Composable
+private fun Soft.moving(): Soft {
+    val a by animateDpAsState(topStart, Motion.press())
+    val b by animateDpAsState(topEnd, Motion.press())
+    val c by animateDpAsState(bottomEnd, Motion.press())
+    val d by animateDpAsState(bottomStart, Motion.press())
+    return Soft(a, b, c, d)
 }
 
 /** A tile under the finger only gets a little smaller. */
@@ -313,7 +325,8 @@ fun Empty(title: String, text: String, modifier: Modifier = Modifier, button: St
 @Composable
 fun Waiting(rows: Int, modifier: Modifier = Modifier) {
     val look = LocalLook.current
-    androidx.compose.foundation.layout.Column(modifier) {
+    val breath by rememberInfiniteTransition().animateFloat(1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    androidx.compose.foundation.layout.Column(modifier.graphicsLayer { alpha = breath }) {
         repeat(rows) {
             Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).clip(Soft(Corner.inPanel)).background(look.neutral))

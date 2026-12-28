@@ -1,6 +1,12 @@
 package com.drhadrian.ratings.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +22,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,10 +56,14 @@ import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Title
 import com.drhadrian.ratings.isOut
 import com.drhadrian.ratings.sectionOf
+import com.drhadrian.ratings.ui.Moves.beside
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private val KINDS = listOf(null, Kind.Music, Kind.Film, Kind.Series)
+
+/** How far each list was scrolled; it stays when the page changes between them. */
+private class Lists(val grid: LazyGridState, val list: LazyListState, val laterGrid: LazyGridState, val laterList: LazyListState)
 
 @Composable
 fun LibraryScreen(model: AppModel) {
@@ -62,15 +76,19 @@ fun LibraryScreen(model: AppModel) {
     val shown = if (later) laterGrid else grid
     val fits = { title: Title -> KINDS[kind] == null || title.kind == KINDS[kind] }
     val now by rememberUpdatedState(later)
+    val view = LocalView.current
+    val lists = Lists(rememberLazyGridState(), rememberLazyListState(), rememberLazyGridState(), rememberLazyListState())
     Box(Modifier.fillMaxSize()) {
         // A swipe to the side changes between the two halves.
         Box(
             Modifier.fillMaxSize().behind(behind, look.page).pointerInput(Unit) {
                 var way = 0f
-                detectHorizontalDragGestures(onDragStart = { way = 0f }, onDragEnd = { if (!now && way < -60.dp.toPx()) model.showsLater = true else if (now && way > 60.dp.toPx()) model.showsLater = false }) { _, by -> way += by }
+                detectHorizontalDragGestures(onDragStart = { way = 0f }, onDragEnd = { val to = if (way < -60.dp.toPx()) true else if (way > 60.dp.toPx()) false else now; if (to != now) { view.choose(); model.showsLater = to } }) { _, by -> way += by }
             },
         ) {
-            if (later) Later(model, laterGrid, fits) else Rated(model, grid, fits)
+            AnimatedContent(later, transitionSpec = { beside(targetState) }) { second ->
+                Box(Modifier.fillMaxSize()) { if (second) Later(model, laterGrid, fits, lists) else Rated(model, grid, fits, lists) }
+            }
         }
         Header(
             behind, 144.dp, { TwoTitles(stringResource(R.string.library), stringResource(R.string.later), later) { model.showsLater = it } },
@@ -89,16 +107,16 @@ private fun edges() = PaddingValues(start = 16.dp, top = 152.dp + LocalEdge.curr
 private fun BoxScope.Nothing(title: String, text: String, button: String?, onClick: () -> Unit) = Empty(title, text, Modifier.align(Alignment.TopStart).padding(top = 152.dp + LocalEdge.current.top), button, onClick)
 
 @Composable
-private fun BoxScope.Rated(model: AppModel, grid: Boolean, fits: (Title) -> Boolean) {
+private fun BoxScope.Rated(model: AppModel, grid: Boolean, fits: (Title) -> Boolean, lists: Lists) {
     val titles = model.overview.shelf.filter(fits)
     if (titles.isEmpty()) return Nothing(stringResource(R.string.empty_library), stringResource(R.string.empty_library_text), stringResource(R.string.add_something), model::add)
     if (grid) {
-        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(titles, { it.id }) { title -> Tile(title, underline(title, model.overview), model.overview.score(title.id)) { model.open(title) } }
+        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.grid, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(titles, { it.id }) { title -> Tile(title, underline(title, model.overview), model.overview.score(title.id), Modifier.animateItem(), from = "library") { model.open(title, "library") } }
         }
     } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 148.dp + LocalEdge.current.top, bottom = endOf(true))) {
-            items(titles, { it.id }) { title -> TitleRow(title, underline(title, model.overview), { model.open(title) }) { ScoreOrCircle(title.name, model.overview.score(title.id)) { model.rate(title) } } }
+        LazyColumn(Modifier.fillMaxSize(), lists.list, contentPadding = PaddingValues(top = 148.dp + LocalEdge.current.top, bottom = endOf(true))) {
+            items(titles, { it.id }) { title -> TitleRow(title, underline(title, model.overview), { model.open(title, "library") }, Modifier.animateItem(), "library") { ScoreOrCircle(title.name, model.overview.score(title.id)) { model.rate(title) } } }
         }
     }
 }
@@ -106,14 +124,16 @@ private fun BoxScope.Rated(model: AppModel, grid: Boolean, fits: (Title) -> Bool
 @Composable
 fun ScoreOrCircle(name: String, score: Int?, onRate: () -> Unit) {
     // The circle's area is wider than what is drawn, so it reaches into the margin.
-    if (score != null) Number(score, Type.large) else Unrated(name, onRate, Modifier.offset(x = 12.dp))
+    AnimatedContent(score, transitionSpec = { fadeIn(Motion.color()) + scaleIn(Motion.press(), 0.6f) togetherWith fadeOut(Motion.color()) using SizeTransform(false) }, contentAlignment = Alignment.CenterEnd) {
+        if (it != null) Number(it, Type.large) else Unrated(name, onRate, Modifier.offset(x = 12.dp))
+    }
 }
 
 /** A square picture, two lines, and something at the end. */
 @Composable
-fun TitleRow(title: Title, second: String, onClick: () -> Unit, modifier: Modifier = Modifier, end: @Composable () -> Unit) {
+fun TitleRow(title: Title, second: String, onClick: () -> Unit, modifier: Modifier = Modifier, from: String? = null, end: @Composable () -> Unit) {
     Row(modifier.pressRow(onClick).fillMaxWidth().padding(start = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Picture(title.picture, title.name, Modifier.size(56.dp), Corner.inPanel)
+        Picture(title.picture, title.name, Modifier.shared(from?.let { "$it ${title.id}" }, Corner.inPanel).size(56.dp), Corner.inPanel)
         Row(Modifier.weight(1f).heightIn(min = 72.dp).divided().padding(end = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Label(title.name, Type.bodyMedium)
@@ -125,16 +145,16 @@ fun TitleRow(title: Title, second: String, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun BoxScope.Later(model: AppModel, grid: Boolean, fits: (Title) -> Boolean) {
+private fun BoxScope.Later(model: AppModel, grid: Boolean, fits: (Title) -> Boolean, lists: Lists) {
     val rows = model.overview.wishes.filter { fits(it.title) }
     val today = model.today()
     if (rows.isEmpty()) return Nothing(stringResource(R.string.empty_later), stringResource(R.string.empty_later_text), stringResource(R.string.find_something), model::add)
     if (grid) {
-        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(rows, { it.title.id }) { row -> Tile(row.title, measured(row.title), null, words = outOn(row.title, today)) { model.open(row.title) } }
+        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.laterGrid, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(rows, { it.title.id }) { row -> Tile(row.title, measured(row.title), null, Modifier.animateItem(), outOn(row.title, today), "later") { model.open(row.title, "later") } }
         }
     } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 152.dp + LocalEdge.current.top, bottom = endOf(true))) {
+        LazyColumn(Modifier.fillMaxSize(), lists.laterList, contentPadding = PaddingValues(top = 152.dp + LocalEdge.current.top, bottom = endOf(true))) {
             rows.groupBy { sectionOf(it.wish.day, today) }.entries.forEachIndexed { i, (section, some) ->
                 item(section.toString()) { SectionTitle(sectionName(section, today), Modifier.padding(start = 16.dp, top = if (i == 0) 0.dp else 24.dp, end = 16.dp, bottom = 4.dp)) }
                 items(some, { it.title.id }) { row -> LaterEntry(model, row, today, Modifier.animateItem()) }
@@ -154,7 +174,7 @@ private fun LaterEntry(model: AppModel, row: LaterRow, today: LocalDate, modifie
     val out = outOn(row.title, today)
     Swiped(word, { model.tick(row.title) }, modifier, enabled = out == null, onRight = { model.showsLater = false }) {
         DiaryRow(
-            row.title.picture, row.title.name, measured(row.title), row.wish.note, { model.open(row.title) },
+            row.title.picture, row.title.name, measured(row.title), row.wish.note, { model.open(row.title, "later") }, shared = "later ${row.title.id}",
             end = { if (out != null) Label(out, Type.label, color = LocalLook.current.muted) else Unrated(row.title.name, { model.rate(row.title) }, Modifier.offset(x = 12.dp)) },
         )
     }
@@ -174,8 +194,9 @@ fun Swiped(word: String, onDone: () -> Unit, modifier: Modifier = Modifier, enab
     Box(
         modifier.fillMaxWidth().then(action).pointerInput(enabled) {
             var way = 0f
+            var ready = false
             detectHorizontalDragGestures(
-                onDragStart = { way = 0f },
+                onDragStart = { way = 0f; ready = false },
                 onDragCancel = { scope.launch { shift.animateTo(0f, Motion.press()) } },
                 onDragEnd = {
                     val far = enabled && way < -120.dp.toPx()
@@ -187,6 +208,11 @@ fun Swiped(word: String, onDone: () -> Unit, modifier: Modifier = Modifier, enab
             ) { change, by ->
                 change.consume()
                 way += by
+                val far = enabled && way < -120.dp.toPx()
+                if (far != ready) {
+                    ready = far
+                    view.threshold(far)
+                }
                 if (enabled) scope.launch { shift.snapTo(way.coerceAtMost(0f)) }
             }
         },

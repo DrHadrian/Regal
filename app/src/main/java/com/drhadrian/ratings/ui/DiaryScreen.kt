@@ -1,7 +1,11 @@
 package com.drhadrian.ratings.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,7 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,11 +50,12 @@ import com.drhadrian.ratings.Entry
 import com.drhadrian.ratings.Kind
 import com.drhadrian.ratings.Part
 import com.drhadrian.ratings.R
+import com.drhadrian.ratings.Row as Happened
 import com.drhadrian.ratings.Title
 import com.drhadrian.ratings.shown
+import com.drhadrian.ratings.ui.Moves.beside
 import java.time.LocalDate
 import java.time.YearMonth
-import com.drhadrian.ratings.Row as Happened
 
 @Composable
 fun DiaryScreen(model: AppModel) {
@@ -55,12 +63,12 @@ fun DiaryScreen(model: AppModel) {
     val behind = rememberBehind()
     var calendar by rememberSaveable { mutableStateOf(false) }
     val rows = model.overview.diary
+    val list = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             when {
                 rows.isEmpty() -> Empty(stringResource(R.string.empty_diary), stringResource(R.string.empty_diary_text), Modifier.padding(top = 100.dp + LocalEdge.current.top), stringResource(R.string.add_something), model::add)
-                calendar -> Calendar(model, rows)
-                else -> DiaryList(model, rows)
+                else -> AnimatedContent(calendar, transitionSpec = { Moves.through() }) { if (it) Calendar(model, rows) else DiaryList(model, rows, list) }
             }
         }
         Header(behind, 92.dp, { PageTitle(stringResource(R.string.diary)) }, {
@@ -70,13 +78,13 @@ fun DiaryScreen(model: AppModel) {
 }
 
 @Composable
-private fun DiaryList(model: AppModel, rows: List<Happened>) {
+private fun DiaryList(model: AppModel, rows: List<Happened>, list: LazyListState) {
     val today = model.today()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 100.dp + LocalEdge.current.top, bottom = endOf(false))) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 100.dp + LocalEdge.current.top, bottom = endOf(false))) {
         itemsIndexed(rows, { _, row -> "${row.day} ${row.title.id} ${row.single.id}" }) { i, row ->
             val before = rows.getOrNull(i - 1)
             val month = YearMonth.from(row.day)
-            Column {
+            Column(Modifier.animateItem()) {
                 if (before == null || YearMonth.from(before.day) != month) SectionTitle(monthName(month, today), Modifier.padding(start = 16.dp, top = if (i == 0) 0.dp else 24.dp, end = 16.dp, bottom = 4.dp))
                 HappenedRow(model, row, row.day.takeIf { before?.day != it })
             }
@@ -90,6 +98,7 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
     val title = row.title
     val score = row.score
     val part = row.part
+    val from = "diary ${row.single.id}"
     if (row.group) {
         val count = pluralStringResource(if (title.kind == Kind.Music) R.plurals.tracks else R.plurals.episodes, row.entries.size, row.entries.size)
         DiaryRow(
@@ -103,8 +112,8 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
             title.kind == Kind.Series -> stringResource(R.string.of_series, title.name, part.number)
             else -> title.name
         }
-        DiaryRow(title.picture, part?.let { nameOf(it) } ?: title.name, second, row.single.note, { model.open(title) }, date, showDate) {
-            ScoreOrCircle(part?.name ?: title.name, score) { model.rate(title, part, row.day) }
+        DiaryRow(title.picture, part?.let { nameOf(it) } ?: title.name, second, row.single.note, { model.open(title, from) }, date, showDate, shared = "$from ${title.id}") {
+            ScoreOrCircle(part?.name ?: title.name, score) { model.rate(title, part, row.single) }
         }
     }
 }
@@ -112,7 +121,7 @@ private fun HappenedRow(model: AppModel, row: Happened, date: LocalDate?, showDa
 @Composable
 private fun PartLine(model: AppModel, title: Title, part: Part?, entry: Entry) {
     if (part == null) return
-    Row(Modifier.clickable(remember { MutableInteractionSource() }, null) { model.rate(title, part, LocalDate.ofEpochDay(entry.day)) }.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Row(Modifier.clickable(remember { MutableInteractionSource() }, null) { model.rate(title, part, entry) }.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Label(nameOf(part), Type.body, Modifier.weight(1f))
         val score = entry.score
         if (score != null) Number(score, Type.medium) else Glyph(R.drawable.ic_unrated, color = LocalLook.current.muted)
@@ -125,7 +134,7 @@ private fun PartLine(model: AppModel, title: Title, part: Part?, entry: Entry) {
  */
 @Composable
 fun DiaryRow(
-    picture: String?, name: String, second: String, note: String, onClick: () -> Unit, date: LocalDate? = null, showDate: Boolean = false, group: Boolean = false,
+    picture: String?, name: String, second: String, note: String, onClick: () -> Unit, date: LocalDate? = null, showDate: Boolean = false, group: Boolean = false, shared: String? = null,
     parts: @Composable () -> Unit = {}, end: @Composable () -> Unit,
 ) {
     val look = LocalLook.current
@@ -145,7 +154,7 @@ fun DiaryRow(
             }
             Box(Modifier.width(12.dp))
         }
-        Picture(picture, name, Modifier.padding(top = if (noted) 12.dp else 8.dp).size(56.dp), Corner.inPanel)
+        Picture(picture, name, Modifier.padding(top = if (noted) 12.dp else 8.dp).shared(shared, Corner.inPanel).size(56.dp), Corner.inPanel)
         Column(Modifier.padding(start = 16.dp).weight(1f).heightIn(min = if (noted) 88.dp else 72.dp).divided().animateContentSize(Motion.press()).padding(end = 16.dp, top = space, bottom = space)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -158,7 +167,7 @@ fun DiaryRow(
                 val label = stringResource(if (open) R.string.shorten_note else R.string.whole_note)
                 Label(note, Type.caption, Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = label) { open = !open }.fillMaxWidth(), lines = if (open) 20 else 1)
             }
-            if (group && open) Column(Modifier.padding(top = 8.dp)) { parts() }
+            if (group) AnimatedVisibility(open, enter = fadeIn(Motion.color()), exit = fadeOut(Motion.color())) { Column(Modifier.padding(top = 8.dp)) { parts() } }
         }
     }
 }
@@ -173,37 +182,45 @@ private fun Calendar(model: AppModel, rows: List<Happened>) {
     var chosen by rememberSaveable { mutableStateOf(today.toString()) }
     val day = LocalDate.parse(chosen)
     val month = YearMonth.from(day)
+    val view = LocalView.current
     // Changing the month selects the newest day on which something happened.
     val move = { to: YearMonth -> chosen = (byDay.keys.filter { YearMonth.from(it) == to }.maxOrNull() ?: if (to == last) today else to.atDay(1)).toString() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 90.dp + LocalEdge.current.top, bottom = endOf(false))) {
         item("month") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(monthName(month, today), Modifier.weight(1f))
-                IconButton(R.drawable.ic_left, stringResource(R.string.earlier_month), { move(month.minusMonths(1)) }, enabled = month > first)
-                IconButton(R.drawable.ic_right, stringResource(R.string.later_month), { move(month.plusMonths(1)) }, enabled = month < last)
+                IconButton(R.drawable.ic_left, stringResource(R.string.earlier_month), { view.choose(); move(month.minusMonths(1)) }, enabled = month > first)
+                IconButton(R.drawable.ic_right, stringResource(R.string.later_month), { view.choose(); move(month.plusMonths(1)) }, enabled = month < last)
             }
         }
         item("days") {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), Arrangement.spacedBy(4.dp)) {
-                val monday = month.atDay(1).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    (0L..6L).forEach { Box(Modifier.weight(1f), Alignment.Center) { Label(weekday(monday.plusDays(it)), Type.hintRegular.fixed(), color = look.muted) } }
-                }
-                generateSequence(monday) { it.plusWeeks(1) }.takeWhile { it <= month.atEndOfMonth() }.forEach { week ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        (0L..6L).map(week::plusDays).forEach { date ->
-                            if (YearMonth.from(date) == month) Day(date, byDay[date].orEmpty(), date == day, date > today, week > today, Modifier.weight(1f)) { chosen = date.toString() } else Box(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
+            AnimatedContent(month, transitionSpec = { beside(targetState > initialState) }) { shown -> Month(shown, today, byDay, day) { view.choose(); chosen = it.toString() } }
         }
         item("chosen") {
             SectionTitle(dayTitle(day, today), Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp))
             if (byDay[day] == null) Label(stringResource(R.string.empty_day), Type.caption, Modifier.padding(horizontal = 16.dp), look.muted)
         }
         val here = byDay[day].orEmpty()
-        itemsIndexed(here, { _, row -> "${row.day} ${row.title.id} ${row.single.id}" }) { _, row -> HappenedRow(model, row, null, showDate = false) }
+        itemsIndexed(here, { _, row -> "${row.day} ${row.title.id} ${row.single.id}" }) { _, row -> Box(Modifier.animateItem()) { HappenedRow(model, row, null, showDate = false) } }
+    }
+}
+
+/** The weeks of a month, under the names of the days. */
+@Composable
+private fun Month(month: YearMonth, today: LocalDate, byDay: Map<LocalDate, List<Happened>>, chosen: LocalDate, onChoose: (LocalDate) -> Unit) {
+    val look = LocalLook.current
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), Arrangement.spacedBy(4.dp)) {
+        val monday = month.atDay(1).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (0L..6L).forEach { Box(Modifier.weight(1f), Alignment.Center) { Label(weekday(monday.plusDays(it)), Type.hintRegular.fixed(), color = look.muted) } }
+        }
+        generateSequence(monday) { it.plusWeeks(1) }.takeWhile { it <= month.atEndOfMonth() }.forEach { week ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (0L..6L).map(week::plusDays).forEach { date ->
+                    if (YearMonth.from(date) == month) Day(date, byDay[date].orEmpty(), date == chosen, date > today, week > today, Modifier.weight(1f)) { onChoose(date) } else Box(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 

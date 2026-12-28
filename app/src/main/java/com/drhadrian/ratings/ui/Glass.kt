@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,8 +30,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
 /** What lies behind a pane of glass, and where. */
 @Stable
 class Behind(internal val layer: GraphicsLayer) {
-    internal var origin by mutableStateOf(Offset.Zero)
+    internal var place by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
 }
 
 @Composable
@@ -49,7 +50,7 @@ fun rememberBehind(): Behind {
 
 /** Marks what glass above it lets through. It needs a background of its own, and the glass must not be inside it. */
 fun Modifier.behind(behind: Behind, page: Color): Modifier = this
-    .onGloballyPositioned { behind.origin = it.positionInWindow() }
+    .onGloballyPositioned { behind.place = it }
     .drawWithContent {
         behind.layer.record { this@drawWithContent.drawContent() }
         drawLayer(behind.layer)
@@ -59,18 +60,22 @@ fun Modifier.behind(behind: Behind, page: Color): Modifier = this
 /**
  * A pane of frosted glass. The order is fixed: blur, colour, brightness, fill, [glow], hairline.
  * @param line the hairline inside the edge; [Color.Unspecified] for none.
+ * @param moved reads whatever moves this pane without laying it out again, so that what lies behind stays in its place.
  */
 @Composable
-fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, glow: DrawScope.() -> Unit = {}): Modifier {
+fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, moved: () -> Unit = {}, glow: DrawScope.() -> Unit = {}): Modifier {
     val pane = rememberGraphicsLayer()
     val density = LocalDensity.current
     val effect = remember(frost, density) { with(density) { frostEffect(frost.blur.toPx(), frost.saturation, frost.brightness).asComposeRenderEffect() } }
-    var at by remember { mutableStateOf(Offset.Zero) }
+    var here by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     return this
-        .onGloballyPositioned { at = it.positionInWindow() }
+        .onGloballyPositioned { here = it }
         .clip(shape)
         .drawBehind {
-            val shift = behind.origin - at
+            moved()
+            val from = behind.place?.takeIf { it.isAttached }
+            // In this pane's own measure, also while a page grows or shrinks.
+            val shift = if (from == null) Offset.Zero else here?.takeIf { it.isAttached }?.localPositionOf(from, Offset.Zero) ?: Offset.Zero
             pane.renderEffect = effect
             pane.record { translate(shift.x, shift.y) { drawLayer(behind.layer) } }
             drawLayer(pane)
