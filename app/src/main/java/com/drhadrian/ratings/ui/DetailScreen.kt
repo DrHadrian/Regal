@@ -338,17 +338,21 @@ private fun EpisodesTitle(seasons: List<Int>, season: Int, onAll: (() -> Unit)?,
     }
 }
 
-/** It floats in a window of its own, where nothing lies behind that could be blurred, so it is plain. */
+/**
+ * It floats in a window of its own, where nothing lies behind that could be blurred, so it is plain.
+ * @param atStart it opens from the corner where its button begins, not from where it ends.
+ */
 @Composable
-private fun SeasonMenu(open: Boolean, seasons: List<Int>, season: Int, onClose: () -> Unit, onChoose: (Int) -> Unit) {
+internal fun SeasonMenu(open: Boolean, seasons: List<Int>, season: Int, onClose: () -> Unit, atStart: Boolean = false, onChoose: (Int) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
     val shadow = Shadow(16.dp, Black.copy(alpha = 0.14f), offset = DpOffset(0.dp, 4.dp))
     val state = remember { MutableTransitionState(false) }
     state.targetState = open
     if (state.isIdle && !state.currentState && !open) return
-    Popup(Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) { AnimatedVisibility(
-        state, Modifier.padding(24.dp).offset(x = 24.dp, y = (-24).dp), scaleIn(Motion.fast(), 0.7f, TransformOrigin(1f, 0f)) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, TransformOrigin(1f, 0f)) + fadeOut(Motion.color()),
+    val corner = TransformOrigin(if (atStart) 0f else 1f, 0f)
+    Popup(if (atStart) Alignment.TopStart else Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) { AnimatedVisibility(
+        state, Modifier.padding(24.dp).offset(x = if (atStart) (-24).dp else 24.dp, y = (-24).dp), scaleIn(Motion.fast(), 0.7f, corner) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.8f, corner) + fadeOut(Motion.color()),
     ) {
         Column(Modifier.dropShadow(Soft(Corner.panel), shadow).background(look.raised, Soft(Corner.panel)).hairline(Soft(Corner.panel), look.hairline).width(168.dp).heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(8.dp)) {
             seasons.forEach { Press({ onChoose(it) }, Modifier.fillMaxWidth(), Modifier.fillMaxWidth().heightIn(min = 48.dp), color = if (it == season) tint.container else Color.Transparent, selected = it == season) { Label(seasonName(it), Type.bodyMedium, color = if (it == season) tint.onContainer else look.text) } }

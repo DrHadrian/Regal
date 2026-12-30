@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- "Rate all" can change the season: tap the title of the page. What was set for the other seasons stays, and all of it is saved in one step
+
 ## 0.2.0
 
 For everything watched or heard long ago:

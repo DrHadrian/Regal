@@ -119,6 +119,7 @@
     <string name="new_best">Your new number one</string>
     <string name="lowest">Your lowest so far</string>
     <string name="first_score">Your first score</string>
+    <string name="change_season">%1$s. Change the season</string>
     <string name="change_day">%1$s. Change the day</string>
     <string name="add_note">Add a note</string>
     <string name="change_note">Change the note, %1$s</string>
