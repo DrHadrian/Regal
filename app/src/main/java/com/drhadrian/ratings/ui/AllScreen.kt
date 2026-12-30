@@ -103,7 +103,7 @@ private fun SeasonTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Unit
         // The ground that is pressed reaches 12 further out, so the text stays where every page title is.
         Press({ open = true }, Modifier.offset(x = (-12).dp), Modifier.heightIn(min = 48.dp), label = stringResource(R.string.change_season, seasonName(season))) {
             Row(Modifier.align(Alignment.TopStart).padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                AnimatedContent(season, Modifier.weight(1f, false), { Moves.roll(seasons.indexOf(targetState) > seasons.indexOf(initialState)) using SizeTransform(false) }) { PageTitle(seasonName(it)) }
+                AnimatedContent(season, Modifier.weight(1f, false), { Moves.beside(seasons.indexOf(targetState) > seasons.indexOf(initialState)) using SizeTransform(false) }) { PageTitle(seasonName(it)) }
                 Glyph(R.drawable.ic_down, Modifier.size(28.dp), LocalLook.current.muted)
             }
         }
