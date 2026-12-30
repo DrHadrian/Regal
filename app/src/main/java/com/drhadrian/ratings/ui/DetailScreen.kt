@@ -130,7 +130,8 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int
                 }
                 if (title.kind == Kind.Music && title.parts.isNotEmpty()) {
                     item("space") { Gap(8) }
-                    items(title.parts, { "part ${it.id}" }) { TrackRow(model, title, it) }
+                    val nextTrack = overview.nextTrack(title)
+                    items(title.parts, { "part ${it.id}" }) { TrackRow(model, title, it, it == nextTrack) }
                 } else if (title.parts.isNotEmpty()) {
                     item("episodes") { EpisodesTitle(seasons, season, { model.rateAll(title, season) }.takeIf { model.line(title, season).isNotEmpty() }) { chosen = it } }
                     items(title.parts.filter { it.season == season }, { "part ${it.id}" }) { Box(Modifier.animateItem()) { EpisodeRow(model, title, it, it == upNext, today) } }
@@ -249,10 +250,11 @@ private fun BoxScope.Panel(model: AppModel, title: Title, part: Part?, behind: B
     val overview = model.overview
     val today = model.today()
     val score = overview.score(title.id, part?.id)
-    val (seen, total) = if (part != null) overview.progress(title, part.season) else 0 to 0
-    val sofar = seen > 0
+    val (seen, total) = if (part != null) overview.progress(title, part.season) else overview.heard(title)
+    // An album only counts its tracks while it isn't finished.
+    val sofar = seen > 0 && (part != null || overview.nextTrack(title) != null)
     val year = part?.released?.let { "${LocalDate.ofEpochDay(it).year}" }
-    val line = if (sofar) progressText(seen, total) else if (part != null && year != null && title.seasonNumbers.size > 1) stringResource(R.string.season_year, part.season, year) else underline(title, overview)
+    val line = if (sofar && part == null) heardText(underline(title, overview), seen, total) else if (sofar) progressText(seen, total) else if (part != null && year != null && title.seasonNumbers.size > 1) stringResource(R.string.season_year, part.season, year) else underline(title, overview)
     Box(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().heightIn(min = 152.dp).glass(behind, look.panel, Soft(Corner.panel)) { if (score != null) panelGlow(score, look.dark) }) {
         Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 16.dp, bottom = 16.dp)) {
             Label(title.name, Type.title, Modifier.padding(end = if (score != null) 96.dp else 4.dp).semantics { heading() })
@@ -304,15 +306,23 @@ private fun progressText(seen: Int, total: Int): String {
     return if (seen == total) stringResource(R.string.all_seen, second) else if (words.getOrNull(total) == null) stringResource(R.string.seen_of, "$seen", "$total") else stringResource(R.string.seen_of, first, second)
 }
 
+/** "Mara Veld, three of eight tracks heard". */
 @Composable
-private fun TrackRow(model: AppModel, title: Title, part: Part) {
+private fun heardText(by: String, heard: Int, total: Int): String {
+    val words = stringArrayResource(R.array.numbers)
+    // Two words or two figures, never one of each.
+    return if (words.getOrNull(total) == null) stringResource(R.string.heard_of, by, "$heard", "$total") else stringResource(R.string.heard_of, by, words[heard], words[total])
+}
+
+@Composable
+private fun TrackRow(model: AppModel, title: Title, part: Part, next: Boolean) {
     val look = LocalLook.current
     val score = model.overview.score(title.id, part.id)
     Row(Modifier.pressRow { model.rate(title, part) }.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("${part.number}", Type.body, Modifier.width(32.dp), look.muted)
         LineRow {
             Label(part.name, Type.body, Modifier.weight(1f).padding(end = 16.dp))
-            if (score != null) Number(score, Type.medium) else if (model.overview.seen(title.id, part.id)) Glyph(R.drawable.ic_unrated, color = look.muted)
+            if (score != null) Number(score, Type.medium) else if (model.overview.seen(title.id, part.id)) Glyph(R.drawable.ic_unrated, color = look.muted) else if (next) SmallButton(stringResource(R.string.rate), { model.rate(title, part) }, Modifier.height(40.dp), label = stringResource(R.string.rate_name, part.name))
         }
     }
 }

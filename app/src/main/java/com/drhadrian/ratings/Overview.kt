@@ -28,7 +28,7 @@ data class Row(val day: LocalDate, val title: Title, val entries: List<Pair<Entr
         }
 }
 
-/** A series that is not finished: what comes next, and how far its season is. */
+/** A series or an album that is not finished: what comes next, and how far its season or the album is. */
 data class Watching(val title: Title, val next: Part, val seen: Int, val total: Int)
 
 /** Something finished without a score; [part] is the season of a series. */
@@ -133,6 +133,22 @@ class Overview(val library: Library) {
         val begun = title.parts.any { seen(title.id, it.id) }
         val next = if (begun) next(title, today) else null
         next?.let { progress(title, it.season).let { (seen, total) -> Watching(title, next, seen, total) } }
+    }
+
+    /** How many tracks of an album were heard, and how many it has. */
+    fun heard(album: Title): Pair<Int, Int> = album.parts.count { seen(album.id, it.id) } to album.parts.size
+
+    /** The next track of an album that was begun. It is over with its last track, or once the album itself was rated or ticked off. */
+    fun nextTrack(album: Title): Part? {
+        val last = album.parts.indexOfLast { seen(album.id, it.id) }
+        if (album.kind != Kind.Music || last < 0 || seen(album.id)) return null
+        // What was skipped comes after the end.
+        return (album.parts.drop(last + 1) + album.parts.take(last)).firstOrNull { !seen(album.id, it.id) }
+    }
+
+    /** Albums that were begun and go on, the last one heard first. */
+    fun listening(): List<Watching> = byTitle.keys.mapNotNull(titles::get).mapNotNull { album ->
+        nextTrack(album)?.let { next -> heard(album).let { (heard, total) -> Watching(album, next, heard, total) } }
     }
 
     /** What was finished in the last two weeks and still has no score. */

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.Entry
@@ -52,13 +53,14 @@ fun HomeScreen(model: AppModel) {
     val today = model.today()
     val suggestion = overview.unrated(today)
     val watching = overview.watching(today)
+    val listening = overview.listening()
     val best = overview.best(today.year)
     val month = YearMonth.from(today)
     val monthly = overview.rated(month)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 100.dp + LocalEdge.current.top, bottom = endOf(true)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                if (suggestion == null && watching.isEmpty() && best.isEmpty() && monthly.isEmpty()) {
+                if (suggestion == null && watching.isEmpty() && listening.isEmpty() && best.isEmpty() && monthly.isEmpty()) {
                     item { Empty(stringResource(R.string.empty_home), stringResource(R.string.empty_home_text), button = stringResource(R.string.add_something), onClick = model::add) }
                 }
                 suggestion?.let { (title, part, entry) ->
@@ -69,7 +71,18 @@ fun HomeScreen(model: AppModel) {
                         Rising(0) {
                             Group(stringResource(R.string.still_watching), { model.choose(Tab.Library) }) {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(watching, { it.title.id }) { WatchingCard(it) { model.open(it.title, "watching", it.next.season) } }
+                                    items(watching, { it.title.id }) { GoingCard(it, 256.dp, 308.dp) { model.open(it.title, "going", it.next.season) } }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (listening.isNotEmpty()) {
+                    item("listening") {
+                        Rising(1) {
+                            Group(stringResource(R.string.still_listening), { model.choose(Tab.Library) }) {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(listening, { it.title.id }) { GoingCard(it, 208.dp, 208.dp) { model.open(it.title, "going") } }
                                 }
                             }
                         }
@@ -129,12 +142,13 @@ private fun Suggestion(title: Title, name: String, text: String, onOpen: () -> U
     }
 }
 
+/** Something under way: upright for a series, and a whole cover for an album. */
 @Composable
-private fun WatchingCard(watching: Watching, onClick: () -> Unit) {
+private fun GoingCard(watching: Watching, width: Dp, height: Dp, onClick: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
     val look = LocalLook.current
     val behind = rememberBehind()
-    Box(Modifier.pressCard(onClick, touch).shared("watching ${watching.title.id}", Corner.panel).size(256.dp, 308.dp).clip(Soft(Corner.panel)).grain(touch)) {
+    Box(Modifier.pressCard(onClick, touch).shared("going ${watching.title.id}", Corner.panel).size(width, height).clip(Soft(Corner.panel)).grain(touch)) {
         Box(Modifier.fillMaxSize().behind(behind, look.raised)) { Picture(watching.title.picture, watching.title.name, Modifier.fillMaxSize()) }
         Column(Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().glass(behind, look.panel, Soft(Corner.onPicture)).padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 11.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

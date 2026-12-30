@@ -133,6 +133,7 @@
     <string name="rated_on">Rated on %1$s</string>
 
     <string name="still_watching">Still watching</string>
+    <string name="still_listening">Still listening</string>
     <string name="next">Next: %1$s</string>
     <string name="of">%1$d of %2$d</string>
     <string name="best_this_year">Your best this year</string>
@@ -161,6 +162,8 @@
     <!-- Five of eight episodes seen -->
     <string name="seen_of">%1$s of %2$s episodes seen</string>
     <string name="all_seen">All %1$s episodes seen</string>
+    <!-- Mara Veld, three of eight tracks heard -->
+    <string name="heard_of">%1$s, %2$s of %3$s tracks heard</string>
     <string-array name="numbers">
         <item>zero</item>
         <item>one</item>

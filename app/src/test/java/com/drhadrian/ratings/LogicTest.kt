@@ -171,4 +171,18 @@ class LogicTest {
         assertEquals(library, AppJson.decodeFromString(Library.serializer(), AppJson.encodeToString(Library.serializer(), library)))
         assertEquals("ratings from before are whole days", Exact.Day, AppJson.decodeFromString(Library.serializer(), """{"entries":[{"id":1,"title":"f","day":20000,"score":80}]}""").entries.single().exact)
     }
+
+    @Test
+    fun `an album goes on until its last track, or until it is rated itself`() {
+        val long = album.copy(parts = listOf("One", "Two", "Three", "Four").mapIndexed { i, name -> Part("a${i + 1}", name, i + 1) })
+        val with = { entries: List<Entry> -> Overview(Library(listOf(long, film, series), entries)) }
+        val one = Entry(1, "a", "a1", day(3), 80)
+        val three = Entry(2, "a", "a3", day(1), 70)
+        assertEquals(emptyList<Watching>(), with(emptyList()).listening())
+        assertEquals(listOf<Any>("Four", 2, 4), with(listOf(one, three)).listening().single().let { listOf(it.next.name, it.seen, it.total) })
+        assertEquals("what was skipped comes last", "Two", with(listOf(one, three, Entry(3, "a", "a4", day(0), 70))).listening().single().next.name)
+        assertEquals("rated itself", 0, with(listOf(one, three, Entry(3, "a", null, day(0), 70))).listening().size)
+        assertEquals("all of it", 0, with((1..4).map { Entry(it.toLong(), "a", "a$it", day(1), 70) }).listening().size)
+        assertEquals("series have their own row", 0, with(listOf(Entry(1, "s", "s1", day(1)))).listening().size)
+    }
 }

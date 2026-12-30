@@ -457,4 +457,28 @@ class ScreenTest {
         screen.runOnIdle { model.back(); model.open(titles.first { it.id == "platform" }) }
         screen.onNodeWithText("Rated in 2024").assertExists()
     }
+
+    private fun albums(mode: String, dark: Boolean) {
+        var id = 900L
+        fun heard(title: String, part: String, score: Int?) = Entry(++id, title, part, day("2026-12-26"), score)
+        val begun = library().entries.filter { it.title != "tide" } + listOf(heard("satellite", "satellite0", 79), heard("satellite", "satellite1", null), heard("tide", "tide11", 84), heard("tide", "tide12", 96), heard("tide", "tide13", 71))
+        val model = show(library().copy(entries = begun), dark)
+        screen.onNodeWithText("Still listening").assertExists()
+        shot("home-albums-$mode")
+        screen.runOnIdle { model.open(titles[0]) }
+        shot("album-going-$mode")
+        screen.onNodeWithText("Mara Veld, three of eight tracks heard").assertExists()
+        screen.onNodeWithContentDescription("Rate Your Coat, My Chair").performClick()
+        screen.waitForIdle()
+        assertEquals("tide14", model.rating!!.part!!.id)
+        screen.runOnIdle { model.cancel(); model.rate(titles[0]); model.save(); model.back() }
+        screen.waitForIdle()
+        assertEquals("rated itself, it leaves", listOf("satellite"), model.overview.listening().map { it.title.id })
+    }
+
+    @Test
+    fun albumsGoOnLight() = albums("light", false)
+
+    @Test
+    fun albumsGoOnDark() = albums("dark", true)
 }
