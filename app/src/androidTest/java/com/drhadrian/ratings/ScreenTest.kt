@@ -72,7 +72,14 @@ class ScreenTest {
     }
 
     private fun title(id: String, kind: Kind, name: String, by: String = "", year: Int? = null, minutes: Int = 0, parts: List<Part> = emptyList(), released: String? = null, label: String = "", about: String = "") =
-        Title(id, kind, name, by, year, released?.let(::day), minutes, label, about, cover(id), parts, checked = 99_999)
+        Title(id, kind, name, by, year, released?.let(::day), minutes, label, about, cover(id), parts, checked = 99_999, asked = DETAILS, genres = listOfNotNull(genres[id]), episode = mapOf("street" to 52, "grass" to 28)[id] ?: 0, over = id == "street")
+
+    private val genres by lazy {
+        mapOf(
+            "june" to "Pop", "north" to "Drama", "tide" to "Folk", "suns" to "Indie", "light" to "Mystery", "glass" to "Electronic", "platform" to "Drama", "ferry" to "Drama", "field" to "Folk", "halo" to "Electronic", "room" to "Horror",
+            "umbrella" to "Drama", "satellite" to "Electronic", "map" to "Drama", "street" to "Mystery", "orchard" to "Folk", "storm" to "Indie", "boats" to "Comedy", "grass" to "Comedy",
+        )
+    }
 
     private fun parts(id: String, season: Int, vararg names: String) = names.mapIndexed { i, name -> Part("$id$season${i + 1}", name, i + 1, season) }
     private fun many(id: String, count: Int) = List(count) { Part("$id$it", "Part ${it + 1}", it + 1, 1) }
@@ -569,4 +576,108 @@ class ScreenTest {
 
     @Test
     fun albumsGoOnDark() = albums("dark", true)
+
+    /** The same states as on the canvas, one after the other, only with fingers. */
+    private fun filters(mode: String, dark: Boolean) {
+        val model = show(dark = dark)
+        screen.runOnIdle { model.choose(Tab.Library) }
+        shot("filter-none-$mode")
+        tap("Sort and filter")
+        shot("filter-card-new-$mode")
+        screen.onNodeWithText("Drama").performClick()
+        screen.onNodeWithContentDescription("Lowest score").performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+        screen.onNodeWithText("7.0 and up").assertIsDisplayed()
+        screen.onNodeWithText("Show 3 titles").assertIsDisplayed()
+        shot("filter-card-$mode")
+        screen.onNodeWithText("Show 3 titles").performClick()
+        shot("filter-on-$mode")
+        assertNull(model.sifting)
+        tap("Remove Drama")
+        tap("Remove 7.0 and up")
+        tap("Sort and filter")
+        screen.onNodeWithContentDescription("Rated").performClick()
+        screen.onNodeWithText("Newest first").performClick()
+        screen.onNodeWithText("Oldest first").assertIsDisplayed()
+        screen.onNodeWithContentDescription("Rated").performClick()
+        assertEquals("the same once more turns it round", Order(By.Rated), model.order(Which.Library))
+        // Swiped away like the rating card.
+        screen.onNodeWithText("Sort by").performTouchInput { swipe(center, center + Offset(0f, 700f), 200) }
+        screen.waitForIdle()
+        assertNull(model.sifting)
+        shot("filter-sorted-$mode")
+        tap("Show as a list")
+        shot("filter-sorted-list-$mode")
+
+        screen.onNodeWithText("Later").performClick()
+        tap("Sort and filter")
+        screen.onNodeWithContentDescription("90 min").performClick()
+        shot("filter-later-$mode")
+        tap("Surprise me")
+        screen.waitForIdle()
+        val first = model.pages.single()
+        shot("filter-picked-$mode")
+        screen.onNodeWithText("Another").performClick()
+        shot("filter-another-$mode")
+        assertEquals("not the same again, and still one step from the list", 1, model.pages.count { it != first })
+        screen.runOnIdle { model.back() }
+        assertNull(model.message)
+
+        tap("Diary")
+        shot("filter-diary-none-$mode")
+        tap("Sort and filter")
+        screen.onNodeWithText("With a note").performClick()
+        shot("filter-diary-card-$mode")
+        screen.runOnIdle { model.sift(null) }
+        shot("filter-diary-$mode")
+        tap("Show as a calendar")
+        shot("filter-diary-month-$mode")
+        screen.onNodeWithContentDescription("Series").performClick()
+        screen.runOnIdle { model.filter(Which.Diary) { Filter(only = setOf(Only.Noted, Only.Again)) } }
+        tap("Show as a list")
+        screen.onNodeWithText("Nothing found").assertIsDisplayed()
+        shot("filter-nothing-$mode")
+    }
+
+    @Test
+    fun filtersLight() = filters("light", false)
+
+    @Test
+    fun filtersDark() = filters("dark", true)
+
+    /** The range follows a finger, and takes the handle that is nearer. */
+    @Test
+    fun theRangeFollowsTheFinger() {
+        val model = show()
+        screen.runOnIdle { model.choose(Tab.Library); model.sift(Which.Library) }
+        screen.waitForIdle()
+        screen.onNodeWithContentDescription("Highest score").performTouchInput { swipe(centerRight - Offset(4f, 0f), center, 200) }
+        assertEquals("three quarters", 75, model.filter(Which.Library).to)
+        screen.onNodeWithContentDescription("Lowest score").performTouchInput { swipe(centerLeft + Offset(4f, 0f), center, 200) }
+        assertEquals("one quarter", 25, model.filter(Which.Library).from)
+        screen.onNodeWithText("2.5 to 7.5").assertExists()
+        assertEquals("the card stays", Which.Library, model.sifting)
+        screen.onNodeWithText("Reset").performClick()
+        assertEquals(Filter(), model.filter(Which.Library))
+    }
+
+    @Test
+    fun filtersInLargeText() {
+        val model = show(text = 1.6f)
+        screen.runOnIdle { model.choose(Tab.Library); model.filter(Which.Library) { Filter(from = 70, genres = setOf("Drama")) }; model.sift(Which.Library) }
+        shot("large-filter-card")
+        screen.runOnIdle { model.sift(null) }
+        shot("large-filter-on")
+    }
+
+    @Test
+    fun theSeriesShowsTheSeasonThatWasRatedLast() {
+        val model = show()
+        screen.runOnIdle { model.open(titles[2], season = 1) }
+        screen.waitForIdle()
+        screen.runOnIdle { model.rateAll(titles[2], 1); model.seasonOfAll(2); model.setAll(titles[2].parts.last { it.season == 2 }, 80) }
+        screen.waitForIdle()
+        screen.runOnIdle { model.saveAll() }
+        screen.waitForIdle()
+        screen.onNodeWithContentDescription("Season 2. Change the season").assertExists()
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,13 +56,16 @@ data class Batch(val title: Title, val season: Int?, val whole: Part?, val parts
 /** The first score, a correction of one that exists, or another one after watching or hearing it again. */
 enum class Sort { First, Change, Again }
 
-enum class Word { Saved, Changed, NotSaved, Added, Removed, Seen, Heard }
+enum class Word { Saved, Changed, NotSaved, Added, Removed, Seen, Heard, Picked }
 
-/** What just happened, and the way back. */
-class Message(val id: Long, val word: Word, val back: () -> Unit)
+/** What just happened, and the way back; for something that was picked by chance the way to another one, if there is any. */
+class Message(val id: Long, val word: Word, val back: (() -> Unit)?)
+
+/** The page of a series turns to the season that was rated last; [count] tells one time from the next. */
+data class Turn(val title: String, val season: Int, val count: Int)
 
 /** All state and every action, without Android screens, so it is tested without a phone. */
-class AppModel(private val store: Store, private val catalogue: Catalogue, val today: () -> LocalDate = LocalDate::now, private val typing: Long = 350) : ViewModel() {
+class AppModel(private val store: Store, private val catalogue: Catalogue, val today: () -> LocalDate = LocalDate::now, private val typing: Long = 350, private val random: Random = Random.Default) : ViewModel() {
     var library by mutableStateOf(store.load().seasoned())
         private set
     val overview by derivedStateOf { Overview(library) }
@@ -75,8 +79,74 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     /** The right half of the library: what is kept for later. */
     var showsLater by mutableStateOf(false)
 
+    // ---- sorting and filters
+
+    /** They last until the app is closed; how a list is sorted is kept. */
+    private val filters = mutableStateMapOf<Which, Filter>()
+    private val kinds = mutableStateMapOf<Which, Kind>()
+
+    /** The list whose card is open. */
+    var sifting by mutableStateOf<Which?>(null)
+        private set
+
+    /** The two halves of the library show the same kind. */
+    private fun ownerOf(which: Which) = if (which == Which.Later) Which.Library else which
+    fun kind(which: Which): Kind? = kinds[ownerOf(which)]
+    fun show(which: Which, kind: Kind?) {
+        if (kind == null) kinds -= ownerOf(which) else kinds[ownerOf(which)] = kind
+    }
+
+    fun filter(which: Which): Filter = filters[which] ?: Filter()
+    fun order(which: Which): Order = library.sorting[which] ?: which.usual
+    fun filter(which: Which, change: (Filter) -> Filter) {
+        filters[which] = change(filter(which))
+    }
+
+    fun sort(which: Which, order: Order) = keep(library.copy(sorting = if (order == which.usual) library.sorting - which else library.sorting + (which to order)))
+
+    /** Choosing the same once more turns it round. */
+    fun sortBy(which: Which, by: By) = order(which).let { sort(which, if (it.by == by) it.copy(turned = !it.turned) else Order(by)) }
+
+    fun reset(which: Which) {
+        filters -= which
+        if (order(which) != which.usual) sort(which, which.usual)
+    }
+
+    private val sieves = Which.entries.associateWith { derivedStateOf { Sieve(overview, it, kind(it), filter(it), order(it), today()) } }
+    fun sieve(which: Which): Sieve = sieves.getValue(which).value
+
+    fun sift(which: Which?) {
+        if (which != null) message = null
+        sifting = which
+    }
+
+    /** What chance has already picked; it comes again when everything had its turn. */
+    private val picked = mutableSetOf<String>()
+
+    /** Opens something from the list for later, by chance, out of what its filters leave. */
+    fun surprise() {
+        val ready = sieve(Which.Later).ready
+        if (ready.isEmpty()) return
+        val here = (pages.lastOrNull() as? Page.Of)?.id
+        val new = ready.filter { it.id !in picked }.ifEmpty { picked.clear(); ready.filter { it.id != here }.ifEmpty { ready } }
+        val one = new.random(random)
+        picked += one.id
+        sifting = null
+        val follows = message?.word == Word.Picked && here != null
+        if (follows) pages.removeLastOrNull()
+        open(one, if (follows) null else "later")
+        message = Message(next(), Word.Picked, if (ready.size > 1) ::surprise else null)
+    }
+
+    /** Whoever leaves the page, or does something with it, doesn't want another one. */
+    private fun unpick() {
+        if (message?.word == Word.Picked) message = null
+    }
+
     fun choose(tab: Tab) {
         pages.clear()
+        sifting = null
+        unpick()
         if (tab == Tab.Search) newFirst = false
         this.tab = tab
     }
@@ -91,6 +161,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
 
     fun back() {
         val page = pages.removeLastOrNull()
+        unpick()
         if (page is Page.All) {
             val left = closeAll()
             if (left.isNotEmpty()) message = Message(next(), Word.NotSaved) { write(left) }
@@ -121,6 +192,8 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
 
     fun open(title: Title, from: String? = null, season: Int? = null) {
         if (!saved(title.id)) looked.getOrPut(title.id) { title }
+        unpick()
+        if (turn?.title == title.id) turn = null
         pages += Page.Of(title.id, from, season)
         refresh(title.id)
     }
@@ -129,18 +202,44 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     fun refresh(id: String, again: Boolean = false) {
         val title = known(id) ?: return
         val now = today().toEpochDay()
-        if (loading[id] == true || !again && title.checked != 0L && (title.kind != Kind.Series || title.checked >= now && title.seasons.isNotEmpty())) return
+        if (loading[id] == true || !again && title.checked != 0L && title.asked >= DETAILS && (title.kind != Kind.Series || title.checked >= now && title.seasons.isNotEmpty())) return
         loading[id] = true
         problems -= id
         viewModelScope.launch {
             try {
                 val found = catalogue.details(title)
-                update(id) { found.copy(checked = now, seed = it.seed) }
+                update(id) { found.copy(checked = now, asked = DETAILS, seed = it.seed) }
             } catch (e: SourceException) {
                 // What was looked up once is still good.
                 if (again || title.checked == 0L) problems[id] = e.problem
             } finally {
                 loading -= id
+            }
+        }
+    }
+
+    /** What was already asked for more since the app was opened. */
+    private val tried = mutableSetOf<String>()
+    private var catching: Job? = null
+
+    /** Looks up what a filter wants to know and isn't there yet: titles that were never opened, or saved before the app asked for it. Slowly, and without a word when it fails. */
+    fun catchUp() {
+        if (catching?.isActive == true) return
+        catching = viewModelScope.launch {
+            while (true) {
+                val title = library.titles.find { it.id !in tried && loading[it.id] != true && (it.asked < DETAILS || it.kind == Kind.Film && it.minutes == 0 && it.genres.isEmpty()) } ?: break
+                tried += title.id
+                try {
+                    val found = catalogue.details(title)
+                    update(title.id) { found.copy(checked = today().toEpochDay(), asked = DETAILS, seed = it.seed) }
+                } catch (e: SourceException) {
+                    if (e.problem == Problem.Offline) {
+                        tried -= title.id
+                        break
+                    }
+                }
+                // The databases allow about two requests a second.
+                delay(700)
             }
         }
     }
@@ -177,13 +276,15 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     private fun change(word: Word, title: Title, change: (Library) -> Library) {
         val before = library
         val latest = known(title.id) ?: title
+        // What is new should be seen, whatever its list was narrowed to.
+        if (word == Word.Added || !saved(title.id)) filters.clear()
         // Its page stays open even when the title leaves the library.
         looked[title.id] = latest
         keep(change(library.with(latest)).tidied())
         message = Message(next(), word) {
             // What was looked up meanwhile stays.
             val fresh = library.titles.associateBy { it.id }
-            keep(before.copy(titles = before.titles.map { fresh[it.id] ?: it }))
+            keep(before.copy(titles = before.titles.map { fresh[it.id] ?: it }, sorting = library.sorting))
         }
     }
 
@@ -299,6 +400,10 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     /** The other seasons of the series that something was set for while the page is open, the last one shown at the end. */
     private var aside by mutableStateOf<List<Batch>>(emptyList())
 
+    var turn by mutableStateOf<Turn?>(null)
+        private set
+    private var turns = 0
+
     fun rateAll(title: Title, season: Int?) {
         val new = batchOf(known(title.id) ?: title, season)
         message = null
@@ -344,7 +449,9 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         if (batch == null) return
         pages.removeLastOrNull()
         val done = closeAll()
-        if (done.isNotEmpty()) write(done)
+        if (done.isEmpty()) return
+        done.last().let { last -> if (last.season != null) turn = Turn(last.title.id, last.season, ++turns) }
+        write(done)
     }
 
     /** Ends the page and gives back what was set on it, the season that was shown at the end. */

@@ -42,6 +42,9 @@ fun isSeason(part: String?): Boolean = part != null && part.startsWith(SEASON)
 @Serializable
 data class Season(val number: Int, val picture: String? = null, val released: Long? = null, val about: String = "")
 
+/** Goes up when the databases are asked for something more: 1 is genres, the length of episodes and whether a series is over. */
+const val DETAILS = 1
+
 /** An album, a film or a series. */
 @Serializable
 data class Title(
@@ -60,8 +63,15 @@ data class Title(
     val seasons: List<Season> = emptyList(),
     /** The day its details were looked up; 0 means never. */
     val checked: Long = 0,
+    /** How much was asked for then; less than [DETAILS] means that this app wants to know more by now. */
+    val asked: Int = 0,
     /** What the page of this title takes its tint from. */
     val seed: Seed? = null,
+    /** One episode of a series, on average. */
+    val episode: Int = 0,
+    val genres: List<String> = emptyList(),
+    /** No more episodes will come. */
+    val over: Boolean = false,
 ) {
     fun part(id: String?): Part? = if (id == null) null else if (isSeason(id)) id.removePrefix(SEASON).toIntOrNull()?.let(::season) else parts.find { it.id == id }
 
@@ -134,6 +144,8 @@ data class Library(
     val later: List<Wish> = emptyList(),
     /** The day that was picked last for a series or an album; its next rating begins there, until another one is chosen. */
     val dates: Map<String, Stamp> = emptyMap(),
+    /** How each list is sorted, unless it is as it always was. */
+    val sorting: Map<Which, Order> = emptyMap(),
 ) {
     /** Adds the title, or brings it up to date. */
     fun with(title: Title): Library = if (titles.any { it.id == title.id }) copy(titles = titles.map { if (it.id == title.id) title else it }) else copy(titles = titles + title)

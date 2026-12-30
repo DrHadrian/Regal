@@ -225,6 +225,59 @@
     <string name="find_something">Find something</string>
     <string name="empty_diary">Nothing here yet</string>
     <string name="empty_diary_text">Rate something and it shows up here.</string>
+    <!-- Sorting and filters -->
+    <string name="sort_filter">Sort and filter</string>
+    <string name="sort_filter_used">Sort and filter, in use</string>
+    <string name="sort_by">Sort by</string>
+    <string name="by_score">Score</string>
+    <string name="by_rated">Rated</string>
+    <string name="by_added">Added</string>
+    <string name="by_length">Length</string>
+    <string name="by_released">Released</string>
+    <string name="by_title">Title</string>
+    <string name="highest_first">Highest first</string>
+    <string name="lowest_first">Lowest first</string>
+    <string name="newest_first">Newest first</string>
+    <string name="oldest_first">Oldest first</string>
+    <string name="shortest_first">Shortest first</string>
+    <string name="longest_first">Longest first</string>
+    <string name="a_to_z">A to Z</string>
+    <string name="z_to_a">Z to A</string>
+    <string name="genre">Genre</string>
+    <string name="only">Only</string>
+    <string name="any">Any</string>
+    <string name="and_up">%1$s and up</string>
+    <string name="up_to">Up to %1$s</string>
+    <string name="from_to">%1$s to %2$s</string>
+    <string name="lowest_score">Lowest score</string>
+    <string name="highest_score">Highest score</string>
+    <string name="out_now">Out now</string>
+    <string name="finished_series">Finished series</string>
+    <string name="with_note">With a note</string>
+    <string name="again">Again</string>
+    <string name="not_rated">Not rated</string>
+    <!-- 2020s -->
+    <string name="decade">%1$ds</string>
+    <string name="not_out_yet">Not out yet</string>
+    <string name="no_date">No date</string>
+    <string name="reset">Reset</string>
+    <plurals name="show_titles">
+        <item quantity="one">Show %1$d title</item>
+        <item quantity="other">Show %1$d titles</item>
+    </plurals>
+    <plurals name="show_entries">
+        <item quantity="one">Show %1$d entry</item>
+        <item quantity="other">Show %1$d entries</item>
+    </plurals>
+    <string name="surprise">Surprise me</string>
+    <string name="picked">Picked for you</string>
+    <string name="another_one">Another</string>
+    <string name="take_away">Remove %1$s</string>
+    <string name="nothing_found_here">Nothing found</string>
+    <string name="nothing_found_here_text">Take a filter away to see more</string>
+    <!-- 8 episodes of 52 min -->
+    <string name="episodes_of">%1$s of %2$s</string>
+
     <string name="empty_day">Nothing on this day</string>
     <string name="empty_search">What did you finish last?</string>
     <string name="empty_search_text">Type a title, an artist or a few letters of it.</string>

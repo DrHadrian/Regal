@@ -93,6 +93,12 @@ class Overview(val library: Library) {
     /** All scores a title or a season was given, newest first. */
     fun history(title: String, part: String? = null): List<Entry> = byTitle[title].orEmpty().filter { it.part == part && it.score != null }
 
+    /** The last time anything of it was rated, or else ticked off. */
+    fun rated(title: String): Entry? = byTitle[title]?.let { entries -> entries.find { it.score != null } ?: entries.first() }
+
+    /** The entries of what was already in the diary before. */
+    val again: Set<Long> by lazy { newest.groupBy { Key(it.title, it.part) }.values.flatMapTo(HashSet()) { same -> same.dropLast(1).map { it.id } } }
+
     /** The season something was written down for last. */
     fun lastSeason(title: Title): Int? = byTitle[title.id].orEmpty().firstNotNullOfOrNull { title.part(it.part)?.season }
 

@@ -71,7 +71,7 @@ class AppModelTest {
         assertNull(model.rating)
         assertEquals(listOf(87 to "cold"), store.kept.entries.map { it.score to it.note })
         assertEquals(Word.Saved, model.message!!.word)
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(Library(), store.kept)
         assertFalse(model.saved("f"))
     }
@@ -99,7 +99,7 @@ class AppModelTest {
         model.cancel()
         assertEquals(Word.NotSaved, model.message!!.word)
         assertNull(model.overview.score("f"))
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(50, model.overview.score("f"))
         assertEquals(Word.Saved, model.message!!.word)
     }
@@ -139,7 +139,7 @@ class AppModelTest {
         assertEquals("the card shows the day of the rating", today.minusDays(4), model.rating!!.day)
         model.give(60)
         assertEquals(listOf(60 to today.toEpochDay() - 4), store.kept.entries.map { it.score to it.day })
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(50, model.overview.score("f"))
     }
 
@@ -161,7 +161,7 @@ class AppModelTest {
         model.removeEntry()
         assertEquals(listOf(80, 40), model.overview.history("f").map { it.score })
         assertEquals(Word.Removed, model.message!!.word)
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(3, store.kept.entries.size)
     }
 
@@ -192,7 +192,7 @@ class AppModelTest {
         assertEquals(Word.Seen, model.message!!.word)
         assertNull(model.overview.wish("f"))
         assertTrue(model.overview.seen("f"))
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals("Ada", model.overview.wish("f")!!.note)
         model.wish(film)
         assertEquals(Library(), store.kept)
@@ -240,7 +240,7 @@ class AppModelTest {
         assertEquals(Library(), store.kept)
         assertEquals("its page stays open", "North", model.known("f")!!.name)
         assertEquals(Tab.Search, model.selected)
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(1, store.kept.entries.size)
     }
 
@@ -395,7 +395,7 @@ class AppModelTest {
         assertEquals(listOf("l1" to 80, "l3" to 60), store.kept.entries.map { it.part to it.score })
         assertNull("the average is worked out, not given", model.overview.own("l", seasonId(1)))
         assertEquals(70, model.overview.score("l", seasonId(1)))
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(Library(), store.kept)
     }
 
@@ -416,7 +416,7 @@ class AppModelTest {
         model.back()
         assertEquals("leaving asks nothing and loses nothing", Word.NotSaved, model.message!!.word)
         assertEquals(old, store.kept.entries.first().day)
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals("what has no score is left alone", listOf(Exact.Month, Exact.Day, Exact.Month), store.kept.entries.map { it.exact })
     }
 
@@ -468,7 +468,7 @@ class AppModelTest {
         assertEquals(emptyList<Page>(), model.pages.toList())
         assertEquals(mapOf("b1" to 80, "c1" to 60, seasonId(2) to 65), store.kept.entries.associate { it.part to it.score })
         assertEquals("each has an id of its own", 3, store.kept.entries.map { it.id }.distinct().size)
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(Library(), store.kept)
     }
 
@@ -510,7 +510,7 @@ class AppModelTest {
         model.back()
         assertEquals(Word.NotSaved, model.message!!.word)
         assertEquals(Library(), store.kept)
-        model.message!!.back()
+        model.message!!.back!!()
         assertEquals(listOf("b2" to 90), store.kept.entries.map { it.part to it.score })
         model.forget()
         model.rateAll(both, 1)
@@ -518,5 +518,101 @@ class AppModelTest {
         assertEquals("nothing is left of the last time", 0, model.allChanges)
         model.back()
         assertNull("only looking around", model.message)
+    }
+
+    private fun titles(vararg names: String) = names.mapIndexed { i, name -> Title("t$i", Kind.Film, name, year = 2020, minutes = 100, genres = listOf("Drama"), asked = DETAILS, checked = 1) }
+
+    @Test
+    fun `how a list is sorted is kept, what it is narrowed to is not`() = test {
+        val model = model(Library(titles("One", "Two"), listOf(Entry(1, "t0", day = 1, score = 50), Entry(2, "t1", day = 2, score = 90))))
+        model.filter(Which.Library) { it.copy(from = 70) }
+        model.sortBy(Which.Library, By.Title)
+        assertEquals(listOf("Two"), model.sieve(Which.Library).library.flatMap { it.rows }.map { it.name })
+        val next = AppModel(store, Catalogue(listOf(listOf(source))), { today })
+        assertEquals(Order(By.Title), next.order(Which.Library))
+        assertEquals(Filter(), next.filter(Which.Library))
+        assertEquals("each list has its own", Order(By.Added), next.order(Which.Later))
+        next.sortBy(Which.Library, By.Title)
+        assertEquals(Order(By.Title, true), next.order(Which.Library))
+        next.reset(Which.Library)
+        assertEquals("nothing is left of it", emptyMap<Which, Order>(), store.kept.sorting)
+    }
+
+    @Test
+    fun `something new is never hidden by a filter, and taking it back keeps the sorting`() = test {
+        val model = model(Library(titles("One"), listOf(Entry(1, "t0", day = 1, score = 50))))
+        model.filter(Which.Library) { it.copy(from = 40) }
+        model.rate(model.overview.title("t0")!!)
+        model.set(60)
+        model.save()
+        assertTrue("a change of what was there leaves it alone", model.filter(Which.Library).used)
+        model.rate(film)
+        model.save()
+        assertFalse(model.filter(Which.Library).used)
+        model.sortBy(Which.Library, By.Rated)
+        model.message!!.back!!()
+        assertEquals(Order(By.Rated), model.order(Which.Library))
+        assertEquals(1, store.kept.titles.size)
+    }
+
+    @Test
+    fun `chance shows everything once before anything comes again`() = test {
+        val names = titles("One", "Two", "Three")
+        val model = model(Library(names + film.copy(released = today.toEpochDay() + 9), later = (names + film).map { Wish(it.id, 5) }))
+        val seen = mutableListOf<String>()
+        model.sift(Which.Later)
+        model.surprise()
+        assertNull(model.sifting)
+        seen += (model.pages.single() as Page.Of).id
+        repeat(5) { model.message!!.back!!(); seen += (model.pages.single() as Page.Of).id }
+        assertEquals("what isn't out yet doesn't come", setOf("t0", "t1", "t2"), seen.toSet())
+        assertEquals(3, seen.take(3).toSet().size)
+        assertEquals(3, seen.drop(3).toSet().size)
+        assertTrue("never twice in a row", seen.zipWithNext().all { it.first != it.second })
+        model.back()
+        assertNull(model.message)
+        model.filter(Which.Later) { it.copy(minutes = 45) }
+        model.surprise()
+        assertEquals("nothing fits, nothing happens", 0, model.pages.size)
+    }
+
+    @Test
+    fun `titles from before learn what the filters want to know, once`() = test {
+        val old = film.copy(checked = 5)
+        val model = model(Library(listOf(old) + titles("One"), listOf(Entry(1, "f", day = 1, score = 50))))
+        model.catchUp()
+        advanceUntilIdle()
+        assertEquals(listOf("f"), source.asked)
+        assertEquals(DETAILS, model.overview.title("f")!!.asked)
+        model.catchUp()
+        advanceUntilIdle()
+        assertEquals("not again and again", 1, source.asked.size)
+        source.problem = Problem.Offline
+        val later = AppModel(store.also { it.kept = Library(listOf(old), listOf(Entry(1, "f", day = 1))) }, Catalogue(listOf(listOf(source))), { today })
+        later.catchUp()
+        advanceUntilIdle()
+        assertEquals("without a word", 0, later.problems.size)
+        source.problem = null
+        later.catchUp()
+        advanceUntilIdle()
+        assertEquals("and tried again later", DETAILS, later.overview.title("f")!!.asked)
+    }
+
+    @Test
+    fun `the page turns to the season that was rated last`() = test {
+        val model = model()
+        model.open(both, season = 1)
+        model.rateAll(both, 1)
+        model.setAll(both.parts[0], 80)
+        model.seasonOfAll(2)
+        model.saveAll()
+        assertEquals("season 2 was only looked at", 1, model.turn?.season)
+        model.rateAll(both, 1)
+        model.seasonOfAll(2)
+        model.setAll(both.parts[2], 80)
+        model.saveAll()
+        assertEquals(2, model.turn?.season)
+        model.open(both, season = 1)
+        assertNull("another way to the page decides for itself", model.turn)
     }
 }

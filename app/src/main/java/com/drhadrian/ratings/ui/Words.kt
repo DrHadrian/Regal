@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.drhadrian.ratings.Exact
+import com.drhadrian.ratings.Heading
 import com.drhadrian.ratings.Kind
 import com.drhadrian.ratings.Overview
 import com.drhadrian.ratings.Part
@@ -85,9 +86,14 @@ private fun plainLine(title: Title): String = if (title.kind == Kind.Music && ti
 @Composable
 fun introduced(title: Title): String = listOfNotNull(kindName(title.kind), title.by.takeIf { title.kind == Kind.Music && it.isNotBlank() } ?: title.year?.toString()).joinToString(", ")
 
-/** "Film, 1 h 52 min", "Album, 11 tracks, 46 min", "Series, 8 episodes". */
+/** "Film, 1 h 52 min", "Album, 11 tracks, 46 min", "Series, 8 episodes of 52 min". */
 @Composable
-fun measured(title: Title): String = listOfNotNull(kindName(title.kind), lengthOf(title)).joinToString(", ")
+fun measured(title: Title): String {
+    val length = lengthOf(title)
+    // Whether there is time for one tonight depends on how long one episode is.
+    val whole = if (length != null && title.parts.isNotEmpty() && title.episode > 0) stringResource(R.string.episodes_of, length, duration(title.episode)) else length
+    return listOfNotNull(kindName(title.kind), whole).joinToString(", ")
+}
 
 @Composable
 fun lengthOf(title: Title): String? {
@@ -113,6 +119,17 @@ fun aboutName(title: Title, part: Part?): String = if (part == null) title.name 
 
 @Composable
 fun duration(minutes: Int): String = if (minutes < 60) stringResource(R.string.minutes, minutes) else if (minutes % 60 == 0) stringResource(R.string.hours, minutes / 60) else stringResource(R.string.hours_minutes, minutes / 60, minutes % 60)
+
+/** Above the rows of a sorted list: "December", "2010s", "Not out yet". */
+@Composable
+fun headingName(heading: Heading, today: LocalDate): String = when (heading) {
+    is Heading.InMonth -> monthName(heading.month, today)
+    is Heading.InYear -> stringResource(R.string.some_time_in, "${heading.year}")
+    is Heading.Decade -> stringResource(R.string.decade, heading.start)
+    is Heading.Added -> sectionName(heading.section, today)
+    Heading.NotOut -> stringResource(R.string.not_out_yet)
+    Heading.NoDate -> stringResource(R.string.no_date)
+}
 
 @Composable
 fun sectionName(section: Section, today: LocalDate): String = when (section.since) {

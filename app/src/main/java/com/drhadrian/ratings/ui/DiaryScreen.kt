@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import com.drhadrian.ratings.Part
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Row as Happened
 import com.drhadrian.ratings.Title
+import com.drhadrian.ratings.Which
 import com.drhadrian.ratings.shown
 import java.time.LocalDate
 import java.time.YearMonth
@@ -63,26 +65,37 @@ fun DiaryScreen(model: AppModel) {
     val look = LocalLook.current
     val behind = rememberBehind()
     var calendar by rememberSaveable { mutableStateOf(false) }
-    val rows = model.overview.diary
+    val sieve = model.sieve(Which.Diary)
+    val rows = sieve.diary
+    // Without a single entry there is nothing to filter, either.
+    val blank = model.overview.diary.isEmpty()
+    val used = sieve.filter.used
     val list = rememberLazyListState()
     val month = rememberLazyListState()
+    var before by remember { mutableStateOf(sieve.filter) }
+    LaunchedEffect(sieve.filter) {
+        if (before != sieve.filter) list.requestScrollToItem(0)
+        before = sieve.filter
+    }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             when {
-                rows.isEmpty() -> Empty(stringResource(R.string.empty_diary), stringResource(R.string.empty_diary_text), Modifier.padding(top = 100.dp + LocalEdge.current.top), stringResource(R.string.add_something), model::add)
+                blank || rows.isEmpty() && !used -> Empty(stringResource(R.string.empty_diary), stringResource(R.string.empty_diary_text), Modifier.padding(top = (if (blank) 100 else 152).dp + LocalEdge.current.top), stringResource(R.string.add_something), model::add)
                 else -> AnimatedContent(calendar, transitionSpec = { Moves.through() }) { if (it) Calendar(model, rows, month) else DiaryList(model, rows, list) }
             }
         }
-        Header(behind, 92.dp, if (rows.isEmpty()) null else if (calendar) month else list, { PageTitle(stringResource(R.string.diary)) }, {
-            if (rows.isNotEmpty()) IconButton(if (calendar) R.drawable.ic_list else R.drawable.ic_grid, stringResource(if (calendar) R.string.show_list else R.string.show_calendar), { calendar = !calendar })
-        })
+        Header(behind, if (blank) 92.dp else 144.dp, if (rows.isEmpty()) null else if (calendar) month else list, { PageTitle(stringResource(R.string.diary)) }, {
+            if (!blank) IconButton(if (calendar) R.drawable.ic_list else R.drawable.ic_grid, stringResource(if (calendar) R.string.show_list else R.string.show_calendar), { calendar = !calendar })
+        }, below = if (blank) null else { { KindRow(model, Which.Diary) } })
     }
 }
 
 @Composable
 private fun DiaryList(model: AppModel, rows: List<Happened>, list: LazyListState) {
     val today = model.today()
-    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 100.dp + LocalEdge.current.top, bottom = endOf(false))) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 152.dp + LocalEdge.current.top, bottom = endOf(false))) {
+        if (model.filter(Which.Diary).used) item("tags") { Tags(model, Which.Diary, Modifier.animateItem().padding(bottom = 16.dp)) }
+        if (rows.isEmpty()) item("nothing") { Box(Modifier.animateItem()) { NothingFound() } }
         itemsIndexed(rows, { _, row -> "${row.day} ${row.title.id} ${row.single.id}" }) { i, row ->
             val before = rows.getOrNull(i - 1)
             val month = YearMonth.from(row.day)
@@ -193,7 +206,7 @@ private fun Calendar(model: AppModel, rows: List<Happened>, list: LazyListState)
     val today = model.today()
     val byDay = remember(rows) { rows.filter { it.exact == Exact.Day }.groupBy { it.day } }
     val rough = remember(rows) { rows.filter { it.exact == Exact.Month }.groupBy { YearMonth.from(it.day) } }
-    val first = YearMonth.from(rows.last().day)
+    val first = YearMonth.from(rows.lastOrNull()?.day ?: today)
     val last = YearMonth.from(today)
     var chosen by rememberSaveable { mutableStateOf(today.toString()) }
     val day = LocalDate.parse(chosen)
@@ -201,7 +214,8 @@ private fun Calendar(model: AppModel, rows: List<Happened>, list: LazyListState)
     val view = LocalView.current
     // Changing the month selects the newest day on which something happened.
     val move = { to: YearMonth -> chosen = (byDay.keys.filter { YearMonth.from(it) == to }.maxOrNull() ?: if (to == last) today else to.atDay(1)).toString() }
-    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 90.dp + LocalEdge.current.top, bottom = endOf(false))) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 142.dp + LocalEdge.current.top, bottom = endOf(false))) {
+        if (model.filter(Which.Diary).used) item("tags") { Tags(model, Which.Diary, Modifier.padding(top = 10.dp, bottom = 6.dp)) }
         item("month") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(monthName(month, today), Modifier.weight(1f))

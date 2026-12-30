@@ -39,6 +39,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,7 +113,9 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int
     val today = model.today()
     val upNext = if (title.kind == Kind.Series) overview.next(title, today) else null
     val seasons = title.seasonNumbers
-    var chosen by rememberSaveable { mutableStateOf(first) }
+    // After "Rate all" it is the season that was rated last.
+    val turn = model.turn?.takeIf { it.title == title.id }
+    var chosen by key(turn?.count ?: 0) { rememberSaveable { mutableStateOf(turn?.season ?: first) } }
     val season = chosen?.takeIf { it in seasons } ?: overview.season(title, today)
     // A series is rated by the season, so everything on this page is about the chosen one.
     val part = if (title.kind == Kind.Series) title.season(season) else null

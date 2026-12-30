@@ -25,13 +25,21 @@ class TvMaze(private val web: Web, private val base: String, private val pause: 
     private fun title(show: Show) = Title(
         "$prefix${show.id}", Kind.Series, show.name, (show.network ?: show.web)?.name.orEmpty(), yearOf(show.premiered), dayOf(show.premiered),
         about = plainText(show.summary.orEmpty()), picture = show.image?.original ?: show.image?.medium,
+        episode = show.usual ?: show.runtime ?: 0, over = show.status == "Ended",
+        // What kind of programme it is stands somewhere else, and only some of these are what people look for.
+        genres = genresOf(show.genres + listOf(show.type).filter { it in KINDS }),
     )
+
+    private companion object {
+        val KINDS = setOf("Animation", "Documentary", "Reality")
+    }
 
     @Serializable private data class Hit(val show: Show)
 
     @Serializable private data class Show(
         val id: Long, val name: String, val premiered: String? = null, val summary: String? = null, val image: Image? = null, val network: Channel? = null,
         @SerialName("webChannel") val web: Channel? = null, @SerialName("_embedded") val embedded: Embedded? = null,
+        val genres: List<String> = emptyList(), val type: String = "", val status: String = "", val runtime: Int? = null, @SerialName("averageRuntime") val usual: Int? = null,
     )
 
     @Serializable private data class Image(val medium: String? = null, val original: String? = null)
@@ -57,7 +65,7 @@ class Tmdb(private val web: Web, private val base: String, private val token: St
     override suspend fun details(title: Title): Title {
         val url = "$base/3/movie/${title.id.removePrefix(prefix)}".toHttpUrl().newBuilder().addQueryParameter("append_to_response", "credits").addQueryParameter("language", "en-US").build()
         val film = web.read(url, Film.serializer(), pause, token)
-        return title(film).copy(by = film.credits?.crew.orEmpty().filter { it.job == "Director" }.joinToString(", ") { it.name }, minutes = film.runtime ?: 0, seed = title.seed)
+        return title(film).copy(by = film.credits?.crew.orEmpty().filter { it.job == "Director" }.joinToString(", ") { it.name }, minutes = film.runtime ?: 0, genres = genresOf(film.genres.map { it.name }), seed = title.seed)
     }
 
     private fun title(film: Film) = Title("$prefix${film.id}", Kind.Film, film.title, year = yearOf(film.date), released = dayOf(film.date), about = film.overview, picture = film.poster?.let { "$PICTURES$it" })
@@ -70,8 +78,10 @@ class Tmdb(private val web: Web, private val base: String, private val token: St
 
     @Serializable private data class Film(
         val id: Long, val title: String = "", @SerialName("release_date") val date: String? = null, @SerialName("poster_path") val poster: String? = null,
-        val overview: String = "", val runtime: Int? = null, val credits: Credits? = null,
+        val overview: String = "", val runtime: Int? = null, val credits: Credits? = null, val genres: List<Genre> = emptyList(),
     )
+
+    @Serializable private data class Genre(val name: String = "")
 
     @Serializable private data class Credits(val crew: List<Person> = emptyList())
 

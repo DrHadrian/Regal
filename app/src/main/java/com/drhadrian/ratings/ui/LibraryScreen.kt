@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -31,8 +34,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,11 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.drhadrian.ratings.AppModel
@@ -54,12 +59,10 @@ import com.drhadrian.ratings.Kind
 import com.drhadrian.ratings.LaterRow
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Title
+import com.drhadrian.ratings.Which
 import com.drhadrian.ratings.isOut
-import com.drhadrian.ratings.sectionOf
 import java.time.LocalDate
 import kotlinx.coroutines.launch
-
-private val KINDS = listOf(null, Kind.Music, Kind.Film, Kind.Series)
 
 /** How far each list was scrolled; it stays when the page changes between them. */
 private class Lists(val grid: LazyGridState, val list: LazyListState, val laterGrid: LazyGridState, val laterList: LazyListState)
@@ -68,15 +71,17 @@ private class Lists(val grid: LazyGridState, val list: LazyListState, val laterG
 fun LibraryScreen(model: AppModel) {
     val look = LocalLook.current
     val behind = rememberBehind()
-    var kind by rememberSaveable { mutableIntStateOf(0) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var laterGrid by rememberSaveable { mutableStateOf(false) }
     val later = model.showsLater
     val shown = if (later) laterGrid else grid
-    val fits = { title: Title -> KINDS[kind] == null || title.kind == KINDS[kind] }
+    val which = if (later) Which.Later else Which.Library
+    val sieve = model.sieve(which)
     val now by rememberUpdatedState(later)
     val view = LocalView.current
     val lists = Lists(rememberLazyGridState(), rememberLazyListState(), rememberLazyGridState(), rememberLazyListState())
+    FromTheTop(model, Which.Library, lists.grid, lists.list)
+    FromTheTop(model, Which.Later, lists.laterGrid, lists.laterList)
     Box(Modifier.fillMaxSize()) {
         // A swipe to the side changes between the two halves.
         Box(
@@ -86,17 +91,13 @@ fun LibraryScreen(model: AppModel) {
             },
         ) {
             AnimatedContent(later, transitionSpec = { Moves.beside(targetState) }) { second ->
-                Box(Modifier.fillMaxSize()) { if (second) Later(model, laterGrid, fits, lists) else Rated(model, grid, fits, lists) }
+                Box(Modifier.fillMaxSize()) { if (second) Later(model, laterGrid, lists) else Rated(model, grid, lists) }
             }
         }
-        val empty = if (later) model.overview.wishes.none { fits(it.title) } else model.overview.shelf.none(fits)
         Header(
-            behind, 144.dp, if (empty) null else if (later) (if (laterGrid) lists.laterGrid else lists.laterList) else if (grid) lists.grid else lists.list, { TwoTitles(stringResource(R.string.library), stringResource(R.string.later), later) { model.showsLater = it } },
+            behind, 144.dp, if (sieve.count == 0) null else if (later) (if (laterGrid) lists.laterGrid else lists.laterList) else if (grid) lists.grid else lists.list, { TwoTitles(stringResource(R.string.library), stringResource(R.string.later), later) { model.showsLater = it } },
             { IconButton(if (shown) R.drawable.ic_list else R.drawable.ic_grid, stringResource(if (shown) R.string.show_list else R.string.show_grid), { if (later) laterGrid = !laterGrid else grid = !grid }) },
-        ) {
-            // The buttons are 40 high and react on 48.
-            Segments(listOf(R.string.all, R.string.music, R.string.films, R.string.series).map { stringResource(it) }, kind, Modifier.padding(start = 16.dp, top = 88.dp, end = 16.dp)) { kind = it }
-        }
+        ) { KindRow(model, which) }
     }
 }
 
@@ -107,16 +108,28 @@ private fun edges() = PaddingValues(start = 16.dp, top = 152.dp + LocalEdge.curr
 private fun BoxScope.Nothing(title: String, text: String, button: String?, onClick: () -> Unit) = Empty(title, text, Modifier.align(Alignment.TopStart).padding(top = 152.dp + LocalEdge.current.top), button, onClick)
 
 @Composable
-private fun BoxScope.Rated(model: AppModel, grid: Boolean, fits: (Title) -> Boolean, lists: Lists) {
-    val titles = model.overview.shelf.filter(fits)
-    if (titles.isEmpty()) return Nothing(stringResource(R.string.empty_library), stringResource(R.string.empty_library_text), stringResource(R.string.add_something), model::add)
+private fun BoxScope.Rated(model: AppModel, grid: Boolean, lists: Lists) {
+    val sieve = model.sieve(Which.Library)
+    val today = model.today()
+    if (sieve.empty && !sieve.filter.used) return Nothing(stringResource(R.string.empty_library), stringResource(R.string.empty_library_text), stringResource(R.string.add_something), model::add)
     if (grid) {
         LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.grid, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(titles, { it.id }) { title -> Tile(title, underline(title, model.overview), model.overview.score(title.id), Modifier.animateItem(), from = "library") { model.open(title, "library") } }
+            if (sieve.filter.used) wide("tags") { Tags(model, Which.Library, Modifier.animateItem().beyond(16.dp)) }
+            if (sieve.count == 0) wide("nothing") { Box(Modifier.animateItem().beyond(16.dp)) { NothingFound() } }
+            sieve.library.forEachIndexed { i, group ->
+                // The grid already has 16 between everything; a heading has 24 above and 12 below it.
+                if (group.heading != null) wide("${group.heading}") { SectionTitle(headingName(group.heading, today), Modifier.animateItem().closer(4.dp).padding(top = if (i == 0) 0.dp else 8.dp)) }
+                items(group.rows, { it.id }) { title -> Tile(title, underline(title, model.overview), model.overview.score(title.id), Modifier.animateItem(), from = "library") { model.open(title, "library") } }
+            }
         }
     } else {
         LazyColumn(Modifier.fillMaxSize(), lists.list, contentPadding = PaddingValues(top = 148.dp + LocalEdge.current.top, bottom = endOf(true))) {
-            items(titles, { it.id }) { title -> TitleRow(title, underline(title, model.overview), { model.open(title, "library") }, Modifier.animateItem(), "library") { ScoreOrCircle(title.name, model.overview.score(title.id)) { model.rate(title) } } }
+            if (sieve.filter.used) item("tags") { Tags(model, Which.Library, Modifier.animateItem().padding(top = 4.dp, bottom = 12.dp)) }
+            if (sieve.count == 0) item("nothing") { Box(Modifier.animateItem().padding(top = 4.dp)) { NothingFound() } }
+            sieve.library.forEachIndexed { i, group ->
+                if (group.heading != null) item("${group.heading}") { SectionTitle(headingName(group.heading, today), Modifier.animateItem().padding(start = 16.dp, top = if (i == 0) 4.dp else 24.dp, end = 16.dp, bottom = 4.dp)) }
+                items(group.rows, { it.id }) { title -> TitleRow(title, underline(title, model.overview), { model.open(title, "library") }, Modifier.animateItem(), "library") { ScoreOrCircle(title.name, model.overview.score(title.id)) { model.rate(title) } } }
+            }
         }
     }
 }
@@ -145,22 +158,55 @@ fun TitleRow(title: Title, second: String, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun BoxScope.Later(model: AppModel, grid: Boolean, fits: (Title) -> Boolean, lists: Lists) {
-    val rows = model.overview.wishes.filter { fits(it.title) }
+private fun BoxScope.Later(model: AppModel, grid: Boolean, lists: Lists) {
+    val sieve = model.sieve(Which.Later)
     val today = model.today()
-    if (rows.isEmpty()) return Nothing(stringResource(R.string.empty_later), stringResource(R.string.empty_later_text), stringResource(R.string.find_something), model::add)
+    if (sieve.empty && !sieve.filter.used) return Nothing(stringResource(R.string.empty_later), stringResource(R.string.empty_later_text), stringResource(R.string.find_something), model::add)
     if (grid) {
         LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.laterGrid, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(rows, { it.title.id }) { row -> Tile(row.title, measured(row.title), null, Modifier.animateItem(), outOn(row.title, today), "later") { model.open(row.title, "later") } }
+            if (sieve.filter.used) wide("tags") { Tags(model, Which.Later, Modifier.animateItem().beyond(16.dp)) }
+            if (sieve.count == 0) wide("nothing") { Box(Modifier.animateItem().beyond(16.dp)) { NothingFound() } }
+            items(sieve.later.flatMap { it.rows }, { it.title.id }) { row -> Tile(row.title, measured(row.title), null, Modifier.animateItem(), outOn(row.title, today), "later") { model.open(row.title, "later") } }
         }
     } else {
         LazyColumn(Modifier.fillMaxSize(), lists.laterList, contentPadding = PaddingValues(top = 152.dp + LocalEdge.current.top, bottom = endOf(true))) {
-            rows.groupBy { sectionOf(it.wish.day, today) }.entries.forEachIndexed { i, (section, some) ->
-                item(section.toString()) { SectionTitle(sectionName(section, today), Modifier.padding(start = 16.dp, top = if (i == 0) 0.dp else 24.dp, end = 16.dp, bottom = 4.dp)) }
+            if (sieve.filter.used) item("tags") { Tags(model, Which.Later, Modifier.animateItem().padding(bottom = 16.dp)) }
+            if (sieve.count == 0) item("nothing") { Box(Modifier.animateItem()) { NothingFound() } }
+            sieve.later.forEachIndexed { i, (heading, some) ->
+                if (heading != null) item("$heading") { SectionTitle(headingName(heading, today), Modifier.animateItem().padding(start = 16.dp, top = if (i == 0) 0.dp else 24.dp, end = 16.dp, bottom = 4.dp)) }
                 items(some, { it.title.id }) { row -> LaterEntry(model, row, today, Modifier.animateItem()) }
             }
         }
     }
+}
+
+/** A list that was sorted or narrowed anew is read from its beginning. */
+@Composable
+private fun FromTheTop(model: AppModel, which: Which, grid: LazyGridState, list: LazyListState) {
+    val now = model.filter(which) to model.order(which)
+    var before by remember { mutableStateOf(now) }
+    LaunchedEffect(now) {
+        if (now == before) return@LaunchedEffect
+        before = now
+        grid.requestScrollToItem(0)
+        list.requestScrollToItem(0)
+    }
+}
+
+/** Something in a grid that takes a whole row. */
+private fun LazyGridScope.wide(key: String, content: @Composable LazyGridItemScope.() -> Unit) = item(key, { GridItemSpan(maxLineSpan) }, content = content)
+
+/** Reaches over the margin of what it stands in, on both sides. */
+private fun Modifier.beyond(margin: Dp): Modifier = layout { what, limits ->
+    val more = margin.roundToPx()
+    val all = what.measure(limits.copy(minWidth = limits.maxWidth + 2 * more, maxWidth = limits.maxWidth + 2 * more))
+    layout(limits.maxWidth, all.height) { all.place(-more, 0) }
+}
+
+/** What follows comes a little closer than everything else. */
+private fun Modifier.closer(by: Dp): Modifier = layout { what, limits ->
+    val all = what.measure(limits)
+    layout(all.width, (all.height - by.roundToPx()).coerceAtLeast(0)) { all.place(0, 0) }
 }
 
 /** "Out 15 Jan" as long as it isn't out. */

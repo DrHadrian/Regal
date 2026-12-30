@@ -130,7 +130,8 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
     }
     LaunchedEffect(now.id, here) {
         delay(patience.toLong())
-        if (here) gone(now)
+        // Something picked by chance wants to be looked at first; it stays as long as its page.
+        if (here && now.word != Word.Picked) gone(now)
     }
     val seam = Frost(look.seam, 24.dp, 1f, 1f)
     // The gap to the bar is frosted as well, so no text shows through it.
@@ -144,7 +145,7 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
             }.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         val button = (maxWidth - 32.dp - 24.dp) / 4
-        val saved = now.word != Word.NotSaved && now.word != Word.Removed
+        val saved = now.word != Word.NotSaved && now.word != Word.Removed && now.word != Word.Picked
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             if (saved) Glyph(R.drawable.ic_done, Modifier.size(20.dp))
             Label(
@@ -157,13 +158,15 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
                         Word.Removed -> R.string.removed
                         Word.Seen -> R.string.seen
                         Word.Heard -> R.string.heard
+                        Word.Picked -> R.string.picked
                     },
                 ),
                 Type.bodyMedium, Modifier.weight(1f),
             )
             val tint = LocalTint.current
-            Press({ view.takeBack(); gone(now); now.back() }, size = Modifier.width(button).heightIn(min = 32.dp), radius = Corner.inStrip, color = tint.container) {
-                Label(stringResource(if (now.word == Word.NotSaved) R.string.save else R.string.undo), Type.label, color = tint.onContainer)
+            val back = now.back
+            if (back != null) Press({ if (now.word == Word.Picked) view.confirm() else { view.takeBack(); gone(now) }; back() }, size = Modifier.width(button).heightIn(min = 32.dp), radius = Corner.inStrip, color = tint.container) {
+                Label(stringResource(if (now.word == Word.NotSaved) R.string.save else if (now.word == Word.Picked) R.string.another_one else R.string.undo), Type.label, color = tint.onContainer)
             }
         }
     }

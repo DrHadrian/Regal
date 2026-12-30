@@ -29,7 +29,7 @@ class Deezer(private val web: Web, private val base: String, private val pause: 
         val songs = read("$base/album/$id/tracks".toHttpUrl().newBuilder().addQueryParameter("limit", "500").build(), Songs.serializer(), Songs::error).data
         return title.copy(
             year = yearOf(album.date), released = dayOf(album.date), label = album.label, picture = album.large ?: title.picture,
-            minutes = Math.round(songs.sumOf { it.seconds } / 60.0).toInt(),
+            minutes = Math.round(songs.sumOf { it.seconds } / 60.0).toInt(), genres = genresOf(album.genres.data.map { it.name }),
             parts = songs.mapIndexed { i, song -> Part("${i + 1}", withoutRemaster(song.title), i + 1) },
         )
     }
@@ -60,7 +60,9 @@ class Deezer(private val web: Web, private val base: String, private val pause: 
 
     @Serializable private data class Artist(val name: String = "")
 
-    @Serializable private data class One(@SerialName("release_date") val date: String = "", val label: String = "", @SerialName("cover_xl") val large: String? = null, val error: Failure? = null)
+    @Serializable private data class One(@SerialName("release_date") val date: String = "", val label: String = "", @SerialName("cover_xl") val large: String? = null, val genres: Genres = Genres(), val error: Failure? = null)
+
+    @Serializable private data class Genres(val data: List<Artist> = emptyList())
 
     @Serializable private data class Songs(val data: List<Song> = emptyList(), val error: Failure? = null)
 
@@ -80,8 +82,9 @@ class Apple(private val web: Web, private val base: String, private val pause: L
 
     override suspend fun details(title: Title): Title {
         val url = "$base/lookup".toHttpUrl().newBuilder().addQueryParameter("id", title.id.removePrefix(prefix)).addQueryParameter("entity", "song").addQueryParameter("limit", "200").country().build()
-        val songs = web.read(url, Results.serializer(), pause).results.filter { it.type == "track" && it.song.isNotEmpty() }.sortedWith(compareBy({ it.disc }, { it.position }))
-        return title.copy(minutes = Math.round(songs.sumOf { it.millis } / 60_000.0).toInt(), parts = songs.mapIndexed { i, it -> Part("${i + 1}", withoutRemaster(it.song), i + 1) })
+        val answer = web.read(url, Results.serializer(), pause).results
+        val songs = answer.filter { it.type == "track" && it.song.isNotEmpty() }.sortedWith(compareBy({ it.disc }, { it.position }))
+        return title.copy(minutes = Math.round(songs.sumOf { it.millis } / 60_000.0).toInt(), genres = genresOf(answer.map { it.genre }), parts = songs.mapIndexed { i, it -> Part("${i + 1}", withoutRemaster(it.song), i + 1) })
     }
 
     /** What is on sale differs between countries. */
@@ -101,6 +104,6 @@ class Apple(private val web: Web, private val base: String, private val pause: L
         @SerialName("wrapperType") val type: String = "", @SerialName("collectionId") val album: Long = 0, @SerialName("collectionName") val name: String = "",
         @SerialName("artistName") val artist: String = "", @SerialName("trackName") val song: String = "", @SerialName("releaseDate") val date: String = "",
         @SerialName("artworkUrl100") val cover: String? = null, @SerialName("trackNumber") val position: Int = 0, @SerialName("discNumber") val disc: Int = 1,
-        @SerialName("trackTimeMillis") val millis: Long = 0,
+        @SerialName("trackTimeMillis") val millis: Long = 0, @SerialName("primaryGenreName") val genre: String = "",
     )
 }

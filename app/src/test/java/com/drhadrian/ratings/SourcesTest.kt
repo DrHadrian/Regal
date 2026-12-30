@@ -47,7 +47,7 @@ class SourcesTest {
         answer = { path ->
             when (path) {
                 "/search/album" -> json(deezer)
-                "/album/1" -> json("""{"id":1,"title":"Low Tides","release_date":"1994-03-01","label":"Pier Nine","cover_xl":"https://c/1000.jpg"}""")
+                "/album/1" -> json("""{"id":1,"title":"Low Tides","release_date":"1994-03-01","label":"Pier Nine","cover_xl":"https://c/1000.jpg","genres":{"data":[{"id":1,"name":"Indie Rock"},{"id":2,"name":"Rap/Hip Hop"},{"id":3,"name":"Indie Pop"}]}}""")
                 "/album/1/tracks" -> json("""{"data":[{"id":5,"title":"One (2004 Remaster)","duration":201,"track_position":1,"disk_number":1},{"title":"Two","duration":180,"track_position":2,"disk_number":1}],"total":2}""")
                 else -> MockResponse(404)
             }
@@ -61,6 +61,7 @@ class SourcesTest {
         assertEquals(listOf(1, 2), full.parts.map { it.number })
         assertEquals(listOf<Any?>("Pier Nine", day("1994-03-01"), 1994, 6), listOf(full.label, full.released, full.year, full.minutes))
         assertEquals(found.id, full.id)
+        assertEquals("one word for each", listOf("Indie", "Hip-Hop"), full.genres)
     }
 
     @Test
@@ -76,22 +77,23 @@ class SourcesTest {
     fun `an album from Apple comes with its tracks in order`() = runBlocking {
         answer = {
             json(
-                """{"results":[{"wrapperType":"collection","collectionId":9,"collectionName":"Shallow","artistName":"Mara","artworkUrl100":"https://a/100x100bb.jpg","releaseDate":"1996-01-01T08:00:00Z"},
+                """{"results":[{"wrapperType":"collection","collectionId":9,"collectionName":"Shallow","artistName":"Mara","artworkUrl100":"https://a/100x100bb.jpg","releaseDate":"1996-01-01T08:00:00Z","primaryGenreName":"Hip-Hop/Rap"},
                 {"wrapperType":"track","kind":"song","trackId":2,"trackName":"Two","trackNumber":2,"discNumber":1,"trackTimeMillis":180900},{"wrapperType":"track","kind":"song","trackId":1,"trackName":"One - Remastered 2011","trackNumber":1,"discNumber":1,"trackTimeMillis":201500}]}""",
             )
         }
-        assertEquals(listOf("One", "Two"), Apple(web, base, 1).details(Title("apple:9", Kind.Music, "Shallow", "Mara")).parts.map { it.name })
+        val full = Apple(web, base, 1).details(Title("apple:9", Kind.Music, "Shallow", "Mara"))
+        assertEquals(listOf("One", "Two") to listOf("Hip-Hop"), full.parts.map { it.name } to full.genres)
     }
 
     @Test
     fun `a series from TVmaze comes with its episodes, without specials`() = runBlocking {
         answer = { path ->
-            val show = """"id":82,"name":"Shift","premiered":"2024-10-09","summary":"<p>Three <b>keepers</b> &amp; a lamp.</p>","image":{"medium":"m","original":"o"},"network":null,"webChannel":{"id":1,"name":"Kanal"}"""
+            val show = """"id":82,"name":"Shift","premiered":"2024-10-09","summary":"<p>Three <b>keepers</b> &amp; a lamp.</p>","image":{"medium":"m","original":"o"},"network":null,"webChannel":{"id":1,"name":"Kanal"},"type":"Animation","genres":["Drama","Science-Fiction"],"status":"Ended","runtime":null,"averageRuntime":52"""
             json(if (path == "/search/shows") """[{"score":0.9,"show":{$show}}]""" else """{$show,"_embedded":{"seasons":[{"id":9,"number":1,"name":"","episodeOrder":8,"premiereDate":"2024-10-09","image":{"medium":"sm","original":"so"},"summary":"<p>The first.</p>"}],"episodes":[{"id":1,"name":"Lamp","season":1,"number":1,"airdate":"2024-10-09","image":{"medium":"e"}},{"id":2,"name":"Behind","season":1,"number":null,"airdate":""},{"id":3,"name":"Fog","season":1,"number":2,"airdate":"","image":null}]}}""")
         }
         val source = TvMaze(web, base, 1)
         val found = source.search("shift").single()
-        assertEquals(Title("tvmaze:82", Kind.Series, "Shift", "Kanal", 2024, day("2024-10-09"), about = "Three keepers & a lamp.", picture = "o"), found)
+        assertEquals(Title("tvmaze:82", Kind.Series, "Shift", "Kanal", 2024, day("2024-10-09"), about = "Three keepers & a lamp.", picture = "o", episode = 52, genres = listOf("Drama", "Sci-Fi", "Animation"), over = true), found)
         assertEquals(listOf(Part("1", "Lamp", 1, 1, "e", day("2024-10-09")), Part("3", "Fog", 2, 1)), source.details(found.copy(seed = Seed(1.0, 2.0, 3.0))).also { assertEquals(Seed(1.0, 2.0, 3.0) to listOf(Season(1, "so", day("2024-10-09"), "The first.")), it.seed to it.seasons) }.parts)
     }
 
@@ -99,14 +101,14 @@ class SourcesTest {
     fun `a film from TMDB comes with director and length`() = runBlocking {
         answer = { path ->
             val film = """"id":7,"title":"North","release_date":"2025-02-20","poster_path":"/p.jpg","overview":"Two sisters.""""
-            json(if (path == "/3/search/movie") """{"results":[{$film},{"id":8,"title":"No date","release_date":""}]}""" else """{$film,"runtime":117,"credits":{"crew":[{"job":"Editor","name":"X"},{"job":"Director","name":"Sana Holm"}]}}""")
+            json(if (path == "/3/search/movie") """{"results":[{$film},{"id":8,"title":"No date","release_date":""}]}""" else """{$film,"runtime":117,"genres":[{"id":18,"name":"Drama"},{"id":878,"name":"Science Fiction"}],"credits":{"crew":[{"job":"Editor","name":"X"},{"job":"Director","name":"Sana Holm"}]}}""")
         }
         val source = Tmdb(web, base, "secret", 1)
         val found = source.search("north")
         assertEquals("Bearer secret", asked.last().headers["Authorization"])
         assertNull(found[1].year)
         val full = source.details(found[0])
-        assertEquals(listOf<Any?>("Sana Holm", 117, 2025, "Two sisters."), listOf(full.by, full.minutes, full.year, full.about))
+        assertEquals(listOf<Any?>("Sana Holm", 117, 2025, "Two sisters.", listOf("Drama", "Sci-Fi")), listOf(full.by, full.minutes, full.year, full.about, full.genres))
     }
 
     @Test
@@ -146,5 +148,19 @@ class SourcesTest {
     fun `an exact name comes first`() = runBlocking {
         answer = { json("""[{"show":{"id":1,"name":"The Long Shift"}},{"show":{"id":2,"name":"Shift Work"}},{"show":{"id":3,"name":"Shíft"}}]""") }
         assertEquals(listOf("Shíft", "Shift Work", "The Long Shift"), Catalogue(listOf(listOf(TvMaze(web, base, 1)))).search("shift").titles.map { it.name })
+    }
+
+    @Test
+    fun `a film from Wikipedia learns its length from TMDB, but only from the same film`() = runBlocking {
+        answer = { path ->
+            json(if (path == "/3/search/movie") """{"results":[{"id":8,"title":"North","release_date":"1994-02-20"},{"id":7,"title":"North","release_date":"2025-02-20"}]}""" else """{"id":${path.substringAfterLast('/')},"title":"North","release_date":"2025-02-20","runtime":117,"genres":[{"name":"Drama"}]}""")
+        }
+        val catalogue = Catalogue(listOf(listOf(Tmdb(web, base, "secret", 1), Wikipedia(web, base, 1))))
+        val film = Title("wikipedia:3", Kind.Film, "North", "Sana Holm", 2025, about = "Two sisters.")
+        val full = catalogue.details(film)
+        assertEquals(film.copy(minutes = 117, genres = listOf("Drama"), released = day("2025-02-20")), full)
+        assertEquals("another one", film.copy(year = 2011), catalogue.details(film.copy(year = 2011)))
+        answer = { MockResponse(500) }
+        assertEquals("nothing is lost", film, catalogue.details(film))
     }
 }

@@ -26,6 +26,9 @@ internal object Dark {
     val onAccent = Color(0xFF3B1003)
     val container = Color(0xFF4A2417)
     val onContainer = Color(0xFFFFD9CB)
+
+    /** One step lighter, for the glass of a card, on which the other one can hardly be seen. */
+    val containerOnCard = Color(0xFF5F2E1D)
     val panel = Color(0xFF242428)
     val bar = Color(0xFF18181C)
 }

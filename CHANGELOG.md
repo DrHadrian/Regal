@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Library, Later and Diary can be sorted and filtered: by score, length, genre, year and more. The button is at the end of "All, Music, Films, Series", which the diary has now, too
+- The filters in use stand above the list and go with a tap. Sorting is remembered, filters end with the app, and something new is never hidden by them
+- "Surprise me" picks something from Later that fits, and "Another" goes on until everything had its turn
+- Later says how long the episodes of a series are
+- After "Rate all" the page of a series shows the season that was rated last
+- Genres, the length of episodes and whether a series is over are looked up for everything that is saved already, once. Films from Wikipedia get their length, genre and date from TMDB as soon as there is a key
+
+
 ## 0.3.2
 
 - The heading of a page can't be told from the page at the very top. Scrolling makes it smaller and brings its glass in, and it never stops halfway

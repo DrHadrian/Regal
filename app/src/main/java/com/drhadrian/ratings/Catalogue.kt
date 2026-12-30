@@ -48,7 +48,20 @@ class Catalogue(private val sources: List<List<Source>>) {
     }
 
     /** @throws SourceException */
-    suspend fun details(title: Title): Title = sources.flatten().find { title.id.startsWith(it.prefix) }?.details(title) ?: title
+    suspend fun details(title: Title): Title {
+        val group = sources.find { group -> group.any { title.id.startsWith(it.prefix) } } ?: return title
+        val own = group.first { title.id.startsWith(it.prefix) }
+        val full = own.details(title)
+        return if (title.kind == Kind.Film && full.minutes == 0 && own !== group.first()) helped(full, group.first()) else full
+    }
+
+    /** A film that was found where little is known gets what is missing from the better database, if that knows the same film. */
+    private suspend fun helped(film: Title, better: Source): Title = try {
+        val same = better.search(film.name).find { plain(it.name) == plain(film.name) && it.year != null && film.year != null && it.year - film.year in -1..1 }
+        if (same == null) film else better.details(same).let { film.copy(by = film.by.ifBlank { it.by }, released = it.released ?: film.released, minutes = it.minutes, genres = it.genres) }
+    } catch (_: SourceException) {
+        film
+    }
 }
 
 /** To compare names: only letters and digits, without accents. */

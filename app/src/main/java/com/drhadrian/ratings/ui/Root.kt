@@ -80,6 +80,8 @@ fun Root(model: AppModel) {
         is Page.All -> model.known(page.id)
         else -> null
     }
+    // A filter can only find what is known.
+    LaunchedEffect(model.library.titles.size) { model.catchUp() }
     // A title that can't be found any more, for example after the app was away for long, closes its page.
     LaunchedEffect(page, title == null) { if (page is Page.Of && title == null) model.back() }
 
@@ -88,6 +90,7 @@ fun Root(model: AppModel) {
             Tinted(if (title != null) tintFor(model, title) else look.app) {
                 val below = rememberBehind()
                 val card = remember { Animatable(CLOSED) }
+                val sheet = remember { Animatable(SHUT) }
                 var hidden by remember { mutableStateOf(false) }
                 Box(Modifier.widthIn(max = 599.dp).fillMaxSize()) {
                     Box(Modifier.fillMaxSize().behind(below, look.page)) {
@@ -107,8 +110,10 @@ fun Root(model: AppModel) {
                         }
                         // It gets lighter as the card is pulled down.
                         if (model.rating != null || card.value < CLOSED) Veil(look.scrim, stringResource(R.string.close_unsaved), { (1 - card.value / 500).coerceIn(0f, 1f) }, model::cancel)
+                        if (model.sifting != null || sheet.value < SHUT) Veil(look.scrim, stringResource(R.string.close), { (1 - sheet.value / 500).coerceIn(0f, 1f) }) { model.sift(null) }
                     }
                     RatingCard(model, below, card)
+                    FilterCard(model, below, sheet)
                 }
             }
         }
@@ -203,7 +208,8 @@ private fun Pages(model: AppModel) {
         rememberTransition(state).AnimatedContent(
             Modifier.fillMaxSize(),
             transitionSpec = {
-                val deeper = targetState.depth > initialState.depth
+                // One picked title after the other lies equally deep.
+                val deeper = targetState.depth >= initialState.depth
                 val change = when {
                     pulled != null -> EnterTransition.None togetherWith fadeOut(tween(200))
                     initialState.tab != targetState.tab -> Moves.beside(targetState.tab > initialState.tab)

@@ -69,6 +69,8 @@ data class Look(
     val chipLine: Color,
     val seam: Color,
     val app: Tint,
+    /** The same on the glass of a card. */
+    val onCard: Tint = app,
 )
 
 private val LightLook = Look(
@@ -86,7 +88,7 @@ private val DarkLook = Look(
     panel = Frost(Dark.panel.copy(alpha = 0.4f), 24.dp, 1.6f, 0.72f), header = Frost(Dark.page.copy(alpha = 0.42f), 24.dp, 1.6f, 0.72f),
     bar = Frost(Dark.bar.copy(alpha = 0.36f), 24.dp, 1.6f, 0.72f), card = Frost(Dark.raised.copy(alpha = 0.44f), 28.dp, 1.6f, 0.72f),
     chip = Frost(Dark.page.copy(alpha = 0.4f), 7.dp, 0.55f, 0.6f), chipLine = White.copy(alpha = 0.26f), seam = Dark.page.copy(alpha = 0.5f),
-    app = Tint(Dark.accent, Dark.onAccent, Dark.container, Dark.onContainer),
+    app = Tint(Dark.accent, Dark.onAccent, Dark.container, Dark.onContainer), onCard = Tint(Dark.accent, Dark.onAccent, Dark.containerOnCard, Dark.onContainer),
 )
 
 internal fun lookFor(dark: Boolean) = if (dark) DarkLook else LightLook

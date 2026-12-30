@@ -104,7 +104,6 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind, shift: Animatable<Float
     val card = 456.dp + edge.bottom
     val shape = Soft(Corner.screen, Corner.screen, 0.dp, 0.dp)
     var dragged by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val view = LocalView.current
     val save by rememberUpdatedState { always: Boolean ->
         if (always || model.rating?.touched == true) view.confirm()
@@ -116,38 +115,47 @@ fun BoxScope.RatingCard(model: AppModel, behind: Behind, shift: Animatable<Float
                 .glass(behind, look.card, shape, moved = { shift.value })
                 .drawBehind { clipRect(bottom = 280.dp.toPx()) { inset(0f, 0f, 0f, size.height - 280.dp.toPx()) { halo(rating.value, look.dark) } } }
                 .semantics { paneTitle = pane }
-                .pointerInput(Unit) { detectTapGestures { } }
-                .pointerInput(Unit) {
-                    var way = 0f
-                    var began = 0L
-                    var last = 0L
-                    var ready = false
-                    val back = {
-                        dragged = false
-                        scope.launch { shift.animateTo(0f, Motion.move()) }
-                        Unit
-                    }
-                    detectVerticalDragGestures(
-                        onDragStart = { way = 0f; began = 0L; ready = false; dragged = true },
-                        onDragCancel = back,
-                        onDragEnd = {
-                            val fast = way > 40 && way / (last - began).coerceAtLeast(1) > 0.6f
-                            if (way > 120 || fast) { dragged = false; save(false) } else back()
-                        },
-                    ) { change, by ->
-                        change.consume()
-                        if (began == 0L) began = change.previousUptimeMillis
-                        last = change.uptimeMillis
-                        way += by / density.density
-                        val far = way > 120
-                        if (far != ready) {
-                            ready = far
-                            view.threshold(far)
-                        }
-                        scope.launch { shift.snapTo(way.coerceAtLeast(0f)) }
-                    }
-                },
+                .pulledDown(shift, { dragged = it }) { save(false) },
         ) { Content(model, rating, name, dragged, { shift.value }, { save(true) }) }
+    }
+}
+
+/** A card that follows the finger down and is [onGone] when let go far enough or fast enough. */
+@Composable
+fun Modifier.pulledDown(shift: Animatable<Float, AnimationVector1D>, onDrag: (Boolean) -> Unit = {}, onGone: () -> Unit): Modifier {
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val dragged by rememberUpdatedState(onDrag)
+    val gone by rememberUpdatedState(onGone)
+    return pointerInput(Unit) { detectTapGestures { } }.pointerInput(Unit) {
+        var way = 0f
+        var began = 0L
+        var last = 0L
+        var ready = false
+        val back = {
+            dragged(false)
+            scope.launch { shift.animateTo(0f, Motion.move()) }
+            Unit
+        }
+        detectVerticalDragGestures(
+            onDragStart = { way = 0f; began = 0L; ready = false; dragged(true) },
+            onDragCancel = back,
+            onDragEnd = {
+                val fast = way > 40 && way / (last - began).coerceAtLeast(1) > 0.6f
+                if (way > 120 || fast) { dragged(false); gone() } else back()
+            },
+        ) { change, by ->
+            change.consume()
+            if (began == 0L) began = change.previousUptimeMillis
+            last = change.uptimeMillis
+            way += by / density
+            val far = way > 120
+            if (far != ready) {
+                ready = far
+                view.threshold(far)
+            }
+            scope.launch { shift.snapTo(way.coerceAtLeast(0f)) }
+        }
     }
 }
 

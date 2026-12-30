@@ -13,11 +13,14 @@ class LiveTest {
     @Before
     fun onlyWhenAsked() = assumeTrue(System.getenv("LIVE") == "true")
 
-    private fun look(source: Source, text: String, needsParts: Boolean, needsBy: Boolean = true) = runBlocking {
+    private fun look(source: Source, text: String, needsParts: Boolean, needsBy: Boolean = true, needsGenres: Boolean = true) = runBlocking {
         val found = source.search(text)
         println("LIVE ${source.prefix} ${found.size}: ${found.take(4).map { "${it.name} / ${it.by} / ${it.year}" }}")
         val full = source.details(found.first())
-        println("LIVE ${source.prefix} $full".take(900))
+        println("LIVE ${source.prefix} genres ${full.genres}, ${full.minutes} min, episode ${full.episode}, over ${full.over}")
+        println("LIVE ${source.prefix} $full".take(700))
+        if (needsGenres) assertTrue("genres", full.genres.isNotEmpty())
+        if (needsGenres) assertTrue("length", full.sitting > 0)
         assertTrue("name", plain(text) in plain(full.name))
         assertTrue("picture", full.picture.orEmpty().startsWith("https://"))
         assertTrue("year", full.year != null)
@@ -35,8 +38,17 @@ class LiveTest {
     fun tvmaze() = look(TvMaze(web, "https://api.tvmaze.com", 1_100), "Severance", true)
 
     @Test
-    fun wikipedia() = look(Wikipedia(web, "https://en.wikipedia.org", 1_100), "Parasite", false)
+    fun wikipedia() = look(Wikipedia(web, "https://en.wikipedia.org", 1_100), "Parasite", false, needsGenres = false)
 
     @Test
-    fun wikipediaWhileTyping() = look(Wikipedia(web, "https://en.wikipedia.org", 1_100), "incept", false)
+    fun wikipediaWhileTyping() = look(Wikipedia(web, "https://en.wikipedia.org", 1_100), "incept", false, needsGenres = false)
+
+    @Test
+    fun tmdb() {
+        assumeTrue("needs the key", BuildConfig.TMDB_TOKEN.isNotBlank())
+        look(Tmdb(web, "https://api.themoviedb.org", BuildConfig.TMDB_TOKEN, 1_100), "Parasite", false)
+    }
+
+    @Test
+    fun aSeriesThatIsOver() = look(TvMaze(web, "https://api.tvmaze.com", 1_100), "Breaking Bad", true)
 }
