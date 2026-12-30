@@ -86,10 +86,10 @@ class LogicTest {
     fun `a score is placed between its neighbours of the same sort`() {
         val overview = of(Entry(1, "a", day = day(1), score = 60), Entry(2, "f", day = day(1), score = 90), Entry(3, "s", "s1", day(1), 75))
         val names = { value: Int, key: Key -> overview.neighbours(value, key).let { it.first?.name to it.second?.name } }
-        assertEquals("Low Tide" to "North", names(80, Key("s")))
-        assertEquals("the same score is below", "North" to null, names(90, Key("s")))
-        assertEquals(null to "Low Tide", names(10, Key("s")))
-        assertEquals("not itself", null to "North", names(80, Key("a")))
+        assertEquals("Low Tide" to "North", names(80, Key("s", seasonId(1))))
+        assertEquals("the same score is below", "North" to null, names(90, Key("s", seasonId(1))))
+        assertEquals(null to "Low Tide", names(10, Key("s", seasonId(1))))
+        assertEquals("not itself, but a season with all its episodes", "Shift" to "North", names(80, Key("a")))
         assertEquals("episodes with episodes", null to "Lamp", names(10, Key("s", "s2")))
     }
 
