@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+For everything watched or heard long ago:
+
+- "Save and next" on the card goes on with the next episode or track, on the same day, and ends with the season or the album
+- "Rate all" sets a whole season or album on one page. Ratings that are there already are corrected, and choosing a day moves them, too
+- A day is found by its year, month and day. It can end after the year or the month; the diary shows such ratings as "Some time in February 2024"
+- A series or an album remembers the day that was picked from the calendar until another one is chosen
+
 ## 0.1.0
 
 The first version of a new app for music, films and series. It replaces Regal, which was only for records.

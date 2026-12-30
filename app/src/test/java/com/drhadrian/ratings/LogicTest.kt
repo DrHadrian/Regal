@@ -155,4 +155,20 @@ class LogicTest {
         assertEquals(library, AppJson.decodeFromString(Library.serializer(), text))
         assertEquals(library, AppJson.decodeFromString(Library.serializer(), text.replaceFirst("{", """{"future":[1],""")))
     }
+
+    @Test
+    fun `a month or a year without a day stands at the end of it, and is stored like any other date`() {
+        val rough = { year: Int, month: Int?, day: Int? -> When.of(year, month, day, today).stamp() }
+        val entry = { id: Long, title: String, stamp: Stamp -> Entry(id, title, day = stamp.day, score = 50, exact = stamp.exact) }
+        val all = of(
+            entry(1, "f", rough(2024, null, null)), entry(2, "a", rough(2024, 2, null)), entry(3, "f", rough(2024, 2, 1)), entry(4, "a", rough(2024, 1, 1)), entry(5, "f", rough(2024, 3, 9)), entry(6, "a", rough(2023, 12, 30)),
+        )
+        assertEquals(listOf("2024-03-09 Day", "2024-02-01 Day", "2024-02-01 Month", "2024-01-01 Day", "2024-01-01 Year", "2023-12-30 Day"), all.diary.map { "${it.day} ${it.exact}" })
+        assertEquals("nothing is ahead", today, When.of(2026, null, null, today).day)
+        assertEquals("no month is told for a year", emptyList<Title>(), Overview(Library(listOf(film), listOf(entry(1, "f", rough(2026, null, null))))).rated(YearMonth.from(today)))
+        assertEquals("what isn't from now isn't suggested", null, Overview(Library(listOf(film), listOf(Entry(1, "f", day = today.toEpochDay(), exact = Exact.Year)))).unrated(today))
+        val library = Library(listOf(film), listOf(entry(1, "f", rough(2024, 2, null))), dates = mapOf("f" to rough(2024, 2, null)))
+        assertEquals(library, AppJson.decodeFromString(Library.serializer(), AppJson.encodeToString(Library.serializer(), library)))
+        assertEquals("ratings from before are whole days", Exact.Day, AppJson.decodeFromString(Library.serializer(), """{"entries":[{"id":1,"title":"f","day":20000,"score":80}]}""").entries.single().exact)
+    }
 }

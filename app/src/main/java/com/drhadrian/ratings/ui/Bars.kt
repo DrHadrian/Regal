@@ -219,7 +219,7 @@ fun Choose(names: List<String>, onChoose: (Int) -> Unit) {
 }
 
 /** Joined parts are only round at the ends of the row, and where they are selected. */
-private fun joined(i: Int, last: Int, end: Dp, on: Boolean): (Dp?) -> Soft = { pressed ->
+internal fun joined(i: Int, last: Int, end: Dp, on: Boolean): (Dp?) -> Soft = { pressed ->
     val left = pressed ?: if (on || i == 0) end else Corner.joined
     val right = pressed ?: if (on || i == last) end else Corner.joined
     Soft(left, right, right, left)

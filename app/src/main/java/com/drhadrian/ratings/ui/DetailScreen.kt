@@ -132,7 +132,7 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int
                     item("space") { Gap(8) }
                     items(title.parts, { "part ${it.id}" }) { TrackRow(model, title, it) }
                 } else if (title.parts.isNotEmpty()) {
-                    item("episodes") { EpisodesTitle(seasons, season) { chosen = it } }
+                    item("episodes") { EpisodesTitle(seasons, season, { model.rateAll(title, season) }.takeIf { model.line(title, season).isNotEmpty() }) { chosen = it } }
                     items(title.parts.filter { it.season == season }, { "part ${it.id}" }) { Box(Modifier.animateItem()) { EpisodeRow(model, title, it, it == upNext, today) } }
                 }
                 if (history.isNotEmpty()) {
@@ -144,9 +144,8 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int
                         }
                     }
                     items(history, { "rating ${it.id}" }) { entry ->
-                        val day = LocalDate.ofEpochDay(entry.day)
                         LineRow(Modifier.animateItem().padding(start = 16.dp).pressRow { model.rate(title, part, entry) }) {
-                            Label(when_(day, today), Type.body, Modifier.weight(1f))
+                            Label(when_(entry.date, today), Type.body, Modifier.weight(1f))
                             entry.score?.let { Number(it, Type.medium) }
                         }
                     }
@@ -198,6 +197,7 @@ private fun Menu(model: AppModel, title: Title, part: Part?, upNext: Part?, behi
         if (model.saved(title.id)) entry(R.drawable.ic_library, R.string.show_in_library) { model.showsLater = overview.wish(title.id) != null; model.choose(Tab.Library) }
         if (overview.wish(title.id) != null) entry(R.drawable.ic_edit, R.string.write_reason, onWrite)
         if (upNext != null) entry(R.drawable.ic_done, R.string.next_seen) { model.tick(title, upNext) }
+        if (title.kind != Kind.Film && model.line(title, part?.season).isNotEmpty()) entry(R.drawable.ic_list, if (title.kind == Kind.Music) R.string.rate_all_tracks else R.string.rate_all_episodes) { model.rateAll(title, part?.season) }
         if (overview.score(title.id, part?.id) != null) entry(R.drawable.ic_add, R.string.rate_again) { model.rate(title, part, again = true) }
         if (overview.score(title.id, part?.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title, part) }
         if (model.saved(title.id)) entry(R.drawable.ic_delete, R.string.remove_title) { model.remove(title) }
@@ -262,13 +262,7 @@ private fun BoxScope.Panel(model: AppModel, title: Title, part: Part?, behind: B
             if (score != null) {
                 Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                     val entry = overview.history(title.id, part?.id).first()
-                    val day = LocalDate.ofEpochDay(entry.day)
-                    val words = when (day) {
-                        today -> stringResource(R.string.rated_today)
-                        today.minusDays(1) -> stringResource(R.string.rated_yesterday)
-                        else -> stringResource(R.string.rated_on, shortDate(day, today))
-                    }
-                    Label(entry.note.ifBlank { words }, Type.caption, Modifier.weight(1f), lines = 2)
+                    Label(entry.note.ifBlank { ratedWhen(entry.date, today) }, Type.caption, Modifier.weight(1f), lines = 2)
                     TintButton(stringResource(R.string.change), { model.rate(title, part, entry) })
                 }
             } else {
@@ -324,16 +318,17 @@ private fun TrackRow(model: AppModel, title: Title, part: Part) {
 }
 
 @Composable
-private fun EpisodesTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Unit) {
+private fun EpisodesTitle(seasons: List<Int>, season: Int, onAll: (() -> Unit)?, onChoose: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val view = LocalView.current
-    Box(Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp).fillMaxWidth().heightIn(min = 40.dp)) {
-        SectionTitle(stringResource(R.string.episodes_title), Modifier.align(Alignment.CenterStart))
+    Row(Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 4.dp).fillMaxWidth().heightIn(min = 40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        SectionTitle(stringResource(R.string.episodes_title), Modifier.weight(1f))
+        if (onAll != null) Press(onAll, Modifier.height(40.dp), Modifier.heightIn(min = 40.dp), Corner.panel, color = LocalLook.current.neutral) { Label(stringResource(R.string.rate_all), Type.label.fixed(1.1f), Modifier.padding(horizontal = 16.dp)) }
         if (seasons.size > 1) {
-            Box(Modifier.align(Alignment.CenterEnd)) {
+            Box {
                 Press({ open = true }, Modifier.height(40.dp), Modifier.heightIn(min = 40.dp), Corner.panel, color = LocalLook.current.neutral) {
                     Row(Modifier.padding(start = 16.dp, end = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                        Label(seasonName(season), Type.label)
+                        Label(seasonName(season), Type.label.fixed(1.1f))
                         Glyph(R.drawable.ic_down, Modifier.size(20.dp))
                     }
                 }

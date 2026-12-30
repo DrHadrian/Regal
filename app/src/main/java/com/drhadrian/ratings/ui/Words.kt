@@ -3,6 +3,7 @@ package com.drhadrian.ratings.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.drhadrian.ratings.Exact
 import com.drhadrian.ratings.Kind
 import com.drhadrian.ratings.Overview
 import com.drhadrian.ratings.Part
@@ -10,6 +11,7 @@ import com.drhadrian.ratings.R
 import com.drhadrian.ratings.Section
 import com.drhadrian.ratings.Since
 import com.drhadrian.ratings.Title
+import com.drhadrian.ratings.When
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -34,6 +36,23 @@ fun when_(day: LocalDate, today: LocalDate): String = when (day) {
     today -> stringResource(R.string.today)
     today.minusDays(1) -> stringResource(R.string.yesterday)
     else -> shortDate(day, today)
+}
+
+/** The same, and "February 2024" or "2024" when nobody knows better. */
+@Composable
+fun when_(date: When, today: LocalDate): String = when (date.exact) {
+    Exact.Day -> when_(date.day, today)
+    Exact.Month -> monthName(YearMonth.from(date.day), today)
+    Exact.Year -> "${date.day.year}"
+}
+
+/** "Rated yesterday", "Rated on 20 Dec", "Rated in 2024". */
+@Composable
+fun ratedWhen(date: When, today: LocalDate): String = when {
+    date.exact != Exact.Day -> stringResource(R.string.rated_in, when_(date, today))
+    date.day == today -> stringResource(R.string.rated_today)
+    date.day == today.minusDays(1) -> stringResource(R.string.rated_yesterday)
+    else -> stringResource(R.string.rated_on, shortDate(date.day, today))
 }
 
 /** "Today" or "Sunday, 20 December". */

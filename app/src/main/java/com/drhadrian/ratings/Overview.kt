@@ -11,8 +11,11 @@ data class Key(val title: String, val part: String? = null)
 /** Something with a score, to compare with. */
 data class Rated(val name: String, val picture: String?, val score: Int)
 
-/** One row of the diary: a single thing, or several parts of one title from the same day. */
-data class Row(val day: LocalDate, val title: Title, val entries: List<Pair<Entry, Part?>>) {
+/**
+ * One row of the diary: a single thing, or several parts of one title from the same day.
+ * When only the month or the year is known, [day] is the first day of it.
+ */
+data class Row(val day: LocalDate, val title: Title, val entries: List<Pair<Entry, Part?>>, val exact: Exact = Exact.Day) {
     val group: Boolean get() = entries.size > 1
     val single: Entry get() = entries.first().first
     val part: Part? get() = entries.first().second
@@ -54,6 +57,9 @@ class Overview(val library: Library) {
     /** The latest score of every season that has one. */
     fun seasonScores(title: String): List<Int> = byTitle[title].orEmpty().map { it.part }.distinct().filter(::isSeason).mapNotNull { scores[Key(title, it)]?.score }
 
+    /** The average of those [parts] that have a score. */
+    fun average(title: Title, parts: List<Part>): Int? = parts.mapNotNull { scores[Key(title.id, it.id)]?.score }.let { if (it.isEmpty()) null else Math.round(it.average()).toInt() }
+
     fun seen(title: String, part: String? = null): Boolean = Key(title, part) in seen
 
     /** Whether anything of it was watched, heard or rated. */
@@ -77,8 +83,9 @@ class Overview(val library: Library) {
     /** Newest first. */
     val wishes: List<LaterRow> = library.later.sortedByDescending { it.day }.mapNotNull { wish -> titles[wish.title]?.let { LaterRow(it, wish) } }
 
-    /** The diary, newest day first. Several parts of a title from one day are one row. */
-    val diary: List<Row> = newest.groupBy { it.day }.flatMap { (day, entries) ->
+    /** The diary, newest day first. Several parts of a title from one day are one row. What has no day stands at the end of its month, or of its year. */
+    val diary: List<Row> = newest.groupBy { it.date.from to it.exact }.entries.sortedWith(compareByDescending<Map.Entry<Pair<LocalDate, Exact>, List<Entry>>> { it.key.first }.thenBy { it.key.second }).flatMap { (date, entries) ->
+        val (day, exact) = date
         val rows = LinkedHashMap<String, MutableList<Pair<Entry, Part?>>>()
         for (entry in entries) {
             val title = titles[entry.title] ?: continue
@@ -86,7 +93,7 @@ class Overview(val library: Library) {
             rows.getOrPut(key) { mutableListOf() } += entry to title.part(entry.part)
         }
         rows.values.map { found ->
-            Row(LocalDate.ofEpochDay(day), titles.getValue(found.first().first.title), found.sortedWith(compareBy({ it.second?.season ?: 0 }, { it.second?.number ?: 0 })))
+            Row(day, titles.getValue(found.first().first.title), found.sortedWith(compareBy({ it.second?.season ?: 0 }, { it.second?.number ?: 0 })), exact)
         }
     }
 
@@ -129,7 +136,7 @@ class Overview(val library: Library) {
     }
 
     /** What was finished in the last two weeks and still has no score. */
-    fun unrated(today: LocalDate): Waiting? = newest.asSequence().takeWhile { it.day > today.toEpochDay() - 14 }.firstNotNullOfOrNull { entry ->
+    fun unrated(today: LocalDate): Waiting? = newest.asSequence().takeWhile { it.day > today.toEpochDay() - 14 }.filter { it.exact == Exact.Day }.firstNotNullOfOrNull { entry ->
         val title = titles[entry.title] ?: return@firstNotNullOfOrNull null
         val part = title.part(entry.part)
         // With its last track or episode, the album or season is finished.
@@ -144,7 +151,7 @@ class Overview(val library: Library) {
 
     fun best(year: Int): List<Title> = rated.filter { LocalDate.ofEpochDay(it.second.day).year == year }.map { it.first }.sortedWith(compareByDescending<Title> { score(it.id) }.thenBy { it.name }).take(12)
 
-    fun rated(month: YearMonth): List<Title> = rated.filter { YearMonth.from(LocalDate.ofEpochDay(it.second.day)) == month }.map { it.first }
+    fun rated(month: YearMonth): List<Title> = rated.filter { it.second.exact != Exact.Year && YearMonth.from(LocalDate.ofEpochDay(it.second.day)) == month }.map { it.first }
 }
 
 fun Part.isOut(today: LocalDate): Boolean = released == null || released <= today.toEpochDay()

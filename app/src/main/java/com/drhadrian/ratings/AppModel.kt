@@ -19,6 +19,9 @@ sealed interface Page {
     /** [from] says which picture was pressed, so the page can grow out of it. */
     data class Of(val id: String, val from: String? = null, val season: Int? = null) : Page
 
+    /** All tracks of an album, or all episodes of a [season], to be rated at once. */
+    data class All(val id: String, val season: Int?) : Page
+
     data object About : Page
 }
 
@@ -26,7 +29,28 @@ sealed interface Page {
  * What the rating card is about, and what was changed on it so far.
  * @param entry the entry of the diary that is changed; null when a new one is written.
  */
-data class Rating(val title: Title, val part: Part?, val value: Int, val day: LocalDate, val note: String, val entry: Long? = null, val sort: Sort = Sort.First, val touched: Boolean = false)
+data class Rating(
+    val title: Title, val part: Part?, val value: Int, val day: LocalDate, val note: String, val entry: Long? = null, val sort: Sort = Sort.First, val touched: Boolean = false, val exact: Exact = Exact.Day,
+    /** True when the day was picked from the calendar, which is remembered; false for today and yesterday, which is not. */
+    val picked: Boolean? = null,
+    /** While parts are rated one after the other: those that came before. */
+    val trail: List<String>? = null,
+) {
+    val date: When get() = When(day, exact)
+}
+
+/** What comes after "Save and next": a part, or with null the album as a whole. */
+data class Step(val part: Part?)
+
+/**
+ * All parts of an album or a season on one page.
+ * @param whole the season itself; null for an album.
+ * @param scores what was set on this page so far, by the part; the whole has the key null.
+ * @param dated whether [date] was chosen here. Then it is also for the ratings that are there already.
+ */
+data class Batch(val title: Title, val season: Int?, val whole: Part?, val parts: List<Part>, val date: When, val scores: Map<String?, Int> = emptyMap(), val dated: Boolean = false) {
+    val touched: Boolean get() = scores.isNotEmpty() || dated
+}
 
 /** The first score, a correction of one that exists, or another one after watching or hearing it again. */
 enum class Sort { First, Change, Again }
@@ -66,7 +90,12 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     }
 
     fun back() {
-        pages.removeLastOrNull()
+        val page = pages.removeLastOrNull()
+        val left = batch
+        if (page is Page.All && left != null) {
+            batch = null
+            if (left.touched) message = Message(next(), Word.NotSaved) { write(left) }
+        }
     }
 
     fun openAbout() {
@@ -77,6 +106,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     val selected: Tab
         get() = when (val page = pages.lastOrNull()) {
             is Page.Of -> if (saved(page.id)) Tab.Library else Tab.Search
+            is Page.All -> if (saved(page.id)) Tab.Library else Tab.Search
             else -> tab
         }
 
@@ -168,19 +198,65 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
      * Only [again] writes a new one next to the old ones.
      */
     fun rate(title: Title, part: Part? = null, entry: Entry? = null, again: Boolean = false) {
-        val about = part ?: seasonOf(title)
+        message = null
+        rating = card(title, part ?: seasonOf(title), entry, again)
+    }
+
+    private fun card(title: Title, about: Part?, entry: Entry? = null, again: Boolean = false): Rating {
         val old = if (again) null else entry ?: overview.latest(title.id, about?.id)
         val best = overview.score(title.id, about?.id)
         val sort = if (again && best != null) Sort.Again else if (old?.score != null) Sort.Change else if (best != null) Sort.Again else Sort.First
+        val date = old?.date ?: remembered(title)
+        return Rating(known(title.id) ?: title, about, old?.score ?: best ?: START, date.day, old?.note.orEmpty(), old?.id, sort, exact = date.exact)
+    }
+
+    private fun remembered(title: Title): When = library.dates[title.id]?.date ?: When(today())
+
+    /** The parts that can be rated together with [part]: those of its season, or of its album. */
+    fun line(title: Title, season: Int?): List<Part> = title.parts.filter { (title.kind != Kind.Series || it.season == season) && it.isOut(today()) }
+
+    /** What is still without a score after the part on the card; at the end that is the season or the album itself. */
+    fun following(rating: Rating): Step? {
+        val part = rating.part?.takeIf { !it.isSeason } ?: return null
+        // Correcting one rating is only that.
+        if (rating.sort == Sort.Change && rating.trail == null) return null
+        val line = line(rating.title, part.season)
+        val left = line.drop(line.indexOfFirst { it.id == part.id } + 1).firstOrNull { overview.score(rating.title.id, it.id) == null }
+        if (left != null) return Step(left)
+        val whole = if (rating.title.kind == Kind.Series) rating.title.season(part.season) else null
+        return if (overview.score(rating.title.id, whole?.id) == null) Step(whole) else null
+    }
+
+    /** The card stays open and goes on with the next part, on the same day. */
+    fun saveAndNext() {
+        val draft = rating ?: return
+        val step = following(draft) ?: return save()
+        write(draft)
         message = null
-        rating = Rating(known(title.id) ?: title, about, old?.score ?: best ?: START, old?.let { LocalDate.ofEpochDay(it.day) } ?: today(), old?.note.orEmpty(), old?.id, sort)
+        val next = card(draft.title, step.part)
+        val average = if (step.part == null || step.part.isSeason) overview.average(draft.title, line(draft.title, step.part?.season)) else null
+        // What was ticked off on a day of its own keeps it, unless a day was picked for all of them.
+        val date = if (next.entry == null || draft.picked == true) draft.date else next.date
+        rating = next.copy(value = average ?: next.value, day = date.day, exact = date.exact, picked = draft.picked, trail = draft.trail.orEmpty() + listOfNotNull(draft.part?.id))
+    }
+
+    /** Back to the part before. What was changed on the card is saved. */
+    fun previous() {
+        val draft = rating ?: return
+        val part = draft.title.part(draft.trail?.lastOrNull()) ?: return
+        if (draft.touched) write(draft)
+        message = null
+        rating = card(draft.title, part).copy(trail = draft.trail?.dropLast(1))
     }
 
     /** A series is always rated by the season; [title] alone means the one it is about right now. */
     private fun seasonOf(title: Title): Part? = if (title.kind == Kind.Series) title.season(overview.season(title, today())) else null
 
     fun set(value: Int) = draft { it.copy(value = value.coerceIn(0, HIGHEST)) }
-    fun setDay(day: LocalDate) = draft { it.copy(day = minOf(day, today())) }
+    fun setDay(day: LocalDate) = draft { it.copy(day = minOf(day, today()), exact = Exact.Day, picked = false) }
+
+    /** A day from the calendar, or only a month or a year. */
+    fun pick(date: When) = draft { it.copy(day = minOf(date.day, today()), exact = date.exact, picked = true) }
     fun setNote(note: String) = draft { it.copy(note = note) }
 
     private fun draft(change: (Rating) -> Rating) {
@@ -204,9 +280,64 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         val day = draft.day.toEpochDay()
         change(if (draft.sort == Sort.Change) Word.Changed else Word.Saved, draft.title) { library ->
             val old = library.entries.find { it.id == draft.entry }
-            val entry = (old ?: Entry(next(), draft.title.id, draft.part?.id, day)).copy(day = day, score = draft.value, note = draft.note.trim())
-            library.copy(entries = if (old == null) library.entries + entry else library.entries.map { if (it.id == old.id) entry else it }, later = library.later.filter { it.title != draft.title.id })
+            val entry = (old ?: Entry(next(), draft.title.id, draft.part?.id, day)).copy(day = day, exact = draft.exact, score = draft.value, note = draft.note.trim())
+            library.copy(entries = if (old == null) library.entries + entry else library.entries.map { if (it.id == old.id) entry else it }, later = library.later.filter { it.title != draft.title.id }, dates = library.dates.with(draft.title, draft.date, draft.picked))
         }
+    }
+
+    /** A film is watched at once, so only what has parts keeps the day that was picked. */
+    private fun Map<String, Stamp>.with(title: Title, date: When, picked: Boolean?): Map<String, Stamp> =
+        if (title.kind == Kind.Film || picked == null) this else if (picked) this + (title.id to date.stamp()) else this - title.id
+
+    // ---- many at once
+
+    var batch by mutableStateOf<Batch?>(null)
+        private set
+
+    fun rateAll(title: Title, season: Int?) {
+        val whole = if (title.kind == Kind.Series) title.season(season ?: title.seasonNumbers.first()) else null
+        val parts = line(title, whole?.season)
+        // When all that is there has the same day, that is the day of this page.
+        val there = (parts + whole).mapNotNull { overview.history(title.id, it?.id).firstOrNull()?.date }
+        val date = there.firstOrNull()?.takeIf { one -> there.all { it.same(one) } } ?: remembered(title)
+        message = null
+        batch = Batch(known(title.id) ?: title, whole?.season, whole, parts, date)
+        pages += Page.All(title.id, whole?.season)
+    }
+
+    fun setAll(part: Part?, value: Int) {
+        batch = batch?.let { it.copy(scores = it.scores + (part?.id to value.coerceIn(0, HIGHEST))) }
+    }
+
+    fun pickAll(date: When) {
+        batch = batch?.copy(date = date, dated = true)
+    }
+
+    /** The ratings that saving would write or change. */
+    fun changes(batch: Batch): Int = (batch.parts.map { it.id } + batch.whole?.id).count { it in batch.scores || batch.dated && overview.score(batch.title.id, it) != null && overview.latest(batch.title.id, it)?.score != null }
+
+    fun saveAll() {
+        val done = batch ?: return
+        batch = null
+        pages.removeLastOrNull()
+        if (done.touched) write(done)
+    }
+
+    private fun write(batch: Batch) = change(Word.Saved, batch.title) { library ->
+        val id = batch.title.id
+        val stamp = batch.date.stamp()
+        val entries = library.entries.associateByTo(LinkedHashMap()) { it.id }
+        for (part in batch.parts.map { it.id } + batch.whole?.id) {
+            val value = batch.scores[part]
+            val old = overview.latest(id, part)
+            val rated = old?.score != null
+            // Without a score nothing changes. A rating that was there keeps its day, unless a day was chosen on this page.
+            if (value == null && !(batch.dated && rated)) continue
+            val entry = old ?: Entry(next(), id, part, stamp.day)
+            val moved = if (batch.dated || old == null) entry.copy(day = stamp.day, exact = stamp.exact) else entry
+            entries[entry.id] = moved.copy(score = value ?: entry.score)
+        }
+        library.copy(entries = entries.values.toList(), later = library.later.filter { it.title != id }, dates = library.dates.with(batch.title, batch.date, if (batch.dated) true else null))
     }
 
     /** Takes the entry on the card out of the diary. */

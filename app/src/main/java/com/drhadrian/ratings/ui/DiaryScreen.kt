@@ -41,12 +41,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.Entry
+import com.drhadrian.ratings.Exact
 import com.drhadrian.ratings.Kind
 import com.drhadrian.ratings.Part
 import com.drhadrian.ratings.R
@@ -83,13 +85,25 @@ private fun DiaryList(model: AppModel, rows: List<Happened>, list: LazyListState
         itemsIndexed(rows, { _, row -> "${row.day} ${row.title.id} ${row.single.id}" }) { i, row ->
             val before = rows.getOrNull(i - 1)
             val month = YearMonth.from(row.day)
+            val rough = row.exact != Exact.Day
+            val top = if (i == 0) 0.dp else 24.dp
+            val heading = Modifier.padding(start = 16.dp, top = top, end = 16.dp, bottom = 4.dp)
             Column(Modifier.animateItem()) {
-                if (before == null || YearMonth.from(before.day) != month) SectionTitle(monthName(month, today), Modifier.padding(start = 16.dp, top = if (i == 0) 0.dp else 24.dp, end = 16.dp, bottom = 4.dp))
-                HappenedRow(model, row, row.day.takeIf { before?.day != it })
+                if (row.exact == Exact.Year) {
+                    if (before?.exact != Exact.Year || before.day != row.day) SectionTitle(stringResource(R.string.some_time_in, "${row.day.year}"), heading)
+                } else {
+                    if (before == null || before.exact == Exact.Year || YearMonth.from(before.day) != month) SectionTitle(monthName(month, today), heading)
+                    if (rough && (before?.exact != Exact.Month || before.day != row.day)) SomeTime(month)
+                }
+                HappenedRow(model, row, row.day.takeIf { !rough && (before?.day != it || before.exact != Exact.Day) })
             }
         }
     }
 }
+
+/** Above everything of a month whose day nobody knows. */
+@Composable
+private fun SomeTime(month: YearMonth) = Label(stringResource(R.string.some_time_in, monthName(month, month.atDay(1))), Type.labelMedium, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp).semantics { heading() }, LocalLook.current.muted)
 
 /** One row of the diary, from what happened. */
 @Composable
@@ -176,7 +190,8 @@ fun DiaryRow(
 private fun Calendar(model: AppModel, rows: List<Happened>) {
     val look = LocalLook.current
     val today = model.today()
-    val byDay = remember(rows) { rows.groupBy { it.day } }
+    val byDay = remember(rows) { rows.filter { it.exact == Exact.Day }.groupBy { it.day } }
+    val rough = remember(rows) { rows.filter { it.exact == Exact.Month }.groupBy { YearMonth.from(it.day) } }
     val first = YearMonth.from(rows.last().day)
     val last = YearMonth.from(today)
     var chosen by rememberSaveable { mutableStateOf(today.toString()) }
@@ -202,6 +217,10 @@ private fun Calendar(model: AppModel, rows: List<Happened>) {
         }
         val here = byDay[day].orEmpty()
         itemsIndexed(here, { _, row -> "${row.day} ${row.title.id} ${row.single.id}" }) { _, row -> Box(Modifier.animateItem()) { HappenedRow(model, row, null, showDate = false) } }
+        // What belongs to this month but to no day of it.
+        val some = rough[month].orEmpty()
+        if (some.isNotEmpty()) item("some time") { SomeTime(month) }
+        itemsIndexed(some, { _, row -> "month ${row.title.id} ${row.single.id}" }) { _, row -> HappenedRow(model, row, null, showDate = false) }
     }
 }
 

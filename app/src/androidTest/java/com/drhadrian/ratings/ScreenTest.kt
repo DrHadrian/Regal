@@ -374,4 +374,87 @@ class ScreenTest {
         tap("Back")
         screen.onAllNodesWithText("In your library").assertCountEquals(1)
     }
+
+    /** A window of its own lies over the page, so this takes the whole screen. */
+    private fun whole(name: String) {
+        screen.waitForIdle()
+        Thread.sleep(500)
+        val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun oneAfterTheOtherOnADayLongAgo() {
+        val model = show()
+        screen.runOnIdle { model.open(titles[2], season = 1) }
+        screen.waitForIdle()
+        shot("series-rate-all")
+        screen.runOnIdle { model.rate(titles[2], shift[2]) }
+        screen.waitForIdle()
+        screen.onNodeWithContentDescription("Today. Change the day").performClick()
+        screen.onNodeWithText("Other day").performClick()
+        whole("date-year")
+        screen.onNodeWithText("2024").performClick()
+        whole("date-month")
+        screen.onNodeWithText("February").performClick()
+        whole("date-day")
+        screen.onNodeWithText("Choose").performClick()
+        screen.waitForIdle()
+        screen.onNodeWithContentDescription("February 2024. Change the day").assertExists()
+        shot("next-first")
+        halfway("next-between", 90) { screen.onNodeWithText("Save and next").performClick() }
+        screen.onNodeWithText("4 of 8, Four").assertExists()
+        shot("next-second")
+        tap("The one before")
+        screen.waitForIdle()
+        assertEquals("light13", model.rating!!.part!!.id)
+        screen.onNodeWithText("Save").performClick()
+        screen.waitForIdle()
+        assertEquals(Exact.Month, model.overview.latest("light", "light13")!!.exact)
+        screen.runOnIdle { model.rate(titles[2], shift[3]) }
+        screen.waitForIdle()
+        screen.onNodeWithContentDescription("February 2024. Change the day").assertExists()
+    }
+
+    @Test
+    fun rateEverythingAtOnce() {
+        val model = show(dark = true)
+        screen.runOnIdle { model.open(titles[2], season = 1) }
+        screen.waitForIdle()
+        screen.onNodeWithText("Rate all").performClick()
+        shot("all-empty")
+        screen.onNodeWithContentDescription("Your score for One").performSemanticsAction(SemanticsActions.SetProgress) { it(8.4f) }
+        val two = screen.onNodeWithContentDescription("Your score for Two")
+        two.performTouchInput { swipe(center, center.copy(x = center.x + 60 * density), 400) }
+        val given = model.batch!!.scores.getValue("light12")
+        assertEquals("the finger sets it", 66f, given.toFloat(), 4f)
+        two.performTouchInput { swipe(center, center.copy(y = center.y - 200 * density), 400) }
+        assertEquals("up and down only scrolls", given, model.batch!!.scores.getValue("light12"))
+        shot("all-some")
+        screen.onNodeWithText("Save 2 ratings").performClick()
+        screen.waitForIdle()
+        assertEquals(84, model.overview.score("light", "light11"))
+        shot("all-saved")
+        screen.onNodeWithText("Undo").performClick()
+        assertNull(model.overview.score("light", "light11"))
+    }
+
+    @Test
+    fun theDiaryOfLongAgo() {
+        var id = 100L
+        fun entry(title: String, score: Int?, date: When, part: String? = null) = Entry(++id, title, part, date.day.toEpochDay(), score, exact = date.exact)
+        val on = { month: Int?, day: Int? -> When.of(2024, month, day, today) }
+        val entries = shift.take(8).map { entry("light", 80, on(2, null), it.id) } + listOf(
+            entry("suns", 84, on(3, 9)), entry("halo", 61, on(2, 21)), entry("north", 92, on(2, 2)), entry("ferry", 73, on(null, null), seasonId(1)), entry("platform", 76, on(null, null)), entry("glass", 79, When(LocalDate.of(2023, 12, 30))),
+        )
+        val model = show(Library(titles, entries))
+        tap("Diary")
+        shot("diary-long-ago")
+        screen.onNodeWithText("Some time in February").assertExists()
+        screen.onNodeWithText("Some time in 2024").assertExists()
+        screen.runOnIdle { model.open(titles[1]) }
+        screen.waitForIdle()
+        screen.runOnIdle { model.back(); model.open(titles.first { it.id == "platform" }) }
+        screen.onNodeWithText("Rated in 2024").assertExists()
+    }
 }

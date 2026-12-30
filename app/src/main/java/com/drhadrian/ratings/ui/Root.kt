@@ -75,7 +75,11 @@ fun Root(model: AppModel) {
     // Titles begin 40 below the edge; the clock fits in there unless the camera makes the phone's bar higher.
     val edge = Edge((status - 32.dp).coerceAtLeast(0.dp), navigation)
     val page = model.pages.lastOrNull()
-    val title = (page as? Page.Of)?.let { model.known(it.id) }
+    val title = when (page) {
+        is Page.Of -> model.known(page.id)
+        is Page.All -> model.known(page.id)
+        else -> null
+    }
     // A title that can't be found any more, for example after the app was away for long, closes its page.
     LaunchedEffect(page, title == null) { if (page is Page.Of && title == null) model.back() }
 
@@ -97,7 +101,10 @@ fun Root(model: AppModel) {
                             }
                         }
                         MessageStrip(content, model.message, model::forget)
-                        NavigationBar(content, model.selected, model.message != null) { model.choose(it) }
+                        // Rating many things at once has a bar of its own.
+                        AnimatedVisibility(page !is Page.All, Modifier.matchParentSize(), fadeIn(tween(150)), fadeOut(tween(100))) {
+                            Box(Modifier.fillMaxSize()) { NavigationBar(content, model.selected, model.message != null) { model.choose(it) } }
+                        }
                         // It gets lighter as the card is pulled down.
                         if (model.rating != null || card.value < CLOSED) Veil(look.scrim, stringResource(R.string.close_unsaved), { (1 - card.value / 500).coerceIn(0f, 1f) }, model::cancel)
                     }
@@ -289,5 +296,6 @@ private fun TabPage(model: AppModel, tab: Tab) = when (tab) {
 @Composable
 private fun PageOf(model: AppModel, page: Page) = when (page) {
     is Page.Of -> model.known(page.id)?.let { DetailScreen(model, it, page.from, page.season) } ?: Unit
+    is Page.All -> AllScreen(model)
     Page.About -> AboutScreen(model::back)
 }

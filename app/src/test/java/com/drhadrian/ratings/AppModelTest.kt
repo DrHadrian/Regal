@@ -306,4 +306,115 @@ class AppModelTest {
         model.search("")
         assertEquals(Found(emptyList()), model.found)
     }
+
+    private val long = Title("l", Kind.Series, "Long", parts = List(3) { Part("l${it + 1}", "Part ${it + 1}", it + 1, 1) } + Part("l4", "Tomorrow", 4, 1, released = today.toEpochDay() + 1) + Part("m1", "New", 1, 2))
+    private val february = When.of(2024, 2, null, today)
+
+    @Test
+    fun `save and next goes through the season on one day, and ends with the season itself`() = test {
+        val model = model()
+        model.rate(long, long.parts[0])
+        model.pick(february)
+        model.set(80)
+        model.saveAndNext()
+        assertEquals(listOf<Any?>("l2", Exact.Month, START, Sort.First), model.rating!!.let { listOf(it.part!!.id, it.exact, it.value, it.sort) })
+        assertNull("no message covers the card", model.message)
+        model.set(60)
+        model.saveAndNext()
+        model.previous()
+        assertEquals("back to change it", listOf<Any?>("l2", 60, Sort.Change), model.rating!!.let { listOf(it.part!!.id, it.value, it.sort) })
+        model.set(90)
+        model.saveAndNext()
+        assertEquals("l3", model.rating!!.part!!.id)
+        model.set(70)
+        model.saveAndNext()
+        assertEquals("what isn't out is left out, and the season begins with the average", listOf<Any?>(seasonId(1), 80), model.rating!!.let { listOf(it.part!!.id, it.value) })
+        assertNull(model.following(model.rating!!))
+        model.save()
+        assertEquals(List(4) { february.stamp() }, store.kept.entries.map { it.date.stamp() })
+        assertEquals(listOf(80, 90, 70, 80), store.kept.entries.map { it.score })
+    }
+
+    @Test
+    fun `an album goes on to the album, and correcting one rating goes nowhere`() = test {
+        val album = Title("a", Kind.Music, "Low", parts = listOf(Part("a1", "One", 1), Part("a2", "Two", 2)))
+        val model = model()
+        model.rate(album, album.parts[1])
+        assertEquals(Step(null), model.following(model.rating!!))
+        model.saveAndNext()
+        assertNull(model.rating!!.part)
+        model.save(always = false)
+        assertNull("an untouched card saves nothing", model.overview.score("a"))
+        model.rate(album, album.parts[1])
+        assertNull(model.following(model.rating!!))
+        model.cancel()
+        model.rate(film)
+        assertNull(model.following(model.rating!!))
+    }
+
+    @Test
+    fun `a picked day is remembered for its series until another one is chosen`() = test {
+        val model = model()
+        model.rate(long, long.parts[0])
+        model.pick(february)
+        model.save()
+        model.rate(long, long.parts[1])
+        assertTrue(model.rating!!.date.same(february))
+        model.cancel()
+        model.rate(film)
+        assertEquals("only there", today, model.rating!!.day)
+        model.pick(february)
+        model.save()
+        model.rate(film, again = true)
+        assertEquals("a film begins today", When(today), model.rating!!.date)
+        model.cancel()
+        model.rate(long, long.parts[1])
+        model.setDay(today)
+        model.save()
+        model.rate(long, long.parts[2])
+        assertEquals("today ends it", When(today), model.rating!!.date)
+        model.cancel()
+        model.remove(long)
+        assertEquals(emptyMap<String, Stamp>(), store.kept.dates)
+    }
+
+    @Test
+    fun `rating all at once writes only what was touched, and one step takes it back`() = test {
+        val model = model()
+        model.open(long)
+        model.rateAll(long, 1)
+        assertEquals(listOf("l1", "l2", "l3"), model.batch!!.parts.map { it.id })
+        assertEquals(0, model.changes(model.batch!!))
+        model.pickAll(february)
+        model.setAll(long.parts[0], 80)
+        model.setAll(long.parts[2], 60)
+        assertEquals(2, model.changes(model.batch!!))
+        model.saveAll()
+        assertEquals(listOf<Any?>(Page.Of("l")), model.pages.toList())
+        assertEquals(listOf("l1" to 80, "l3" to 60), store.kept.entries.map { it.part to it.score })
+        assertNull("the average is not a score", model.overview.score("l", seasonId(1)))
+        model.message!!.back()
+        assertEquals(Library(), store.kept)
+    }
+
+    @Test
+    fun `rating all corrects what is there, and moves it only when a day is chosen`() = test {
+        val old = today.toEpochDay() - 9
+        val model = model(Library(listOf(long), listOf(Entry(1, "l", "l1", old, 80, "cold"), Entry(2, "l", "l2", old))))
+        model.rateAll(long, 1)
+        assertEquals("the day of what is there", When(today.minusDays(9)), model.batch!!.date)
+        model.setAll(long.parts[0], 90)
+        model.setAll(long.season(1), 85)
+        model.saveAll()
+        assertEquals(listOf(90 to "cold", null to "", 85 to ""), store.kept.entries.map { it.score to it.note })
+        assertEquals(List(3) { old }, store.kept.entries.map { it.day })
+        model.rateAll(long, 1)
+        model.pickAll(february)
+        assertEquals(2, model.changes(model.batch!!))
+        model.back()
+        assertEquals("leaving asks nothing and loses nothing", Word.NotSaved, model.message!!.word)
+        assertEquals(old, store.kept.entries.first().day)
+        model.message!!.back()
+        assertEquals("what has no score is left alone", listOf(Exact.Month, Exact.Day, Exact.Month), store.kept.entries.map { it.exact })
+    }
 }

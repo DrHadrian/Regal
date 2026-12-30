@@ -1,5 +1,7 @@
 package com.drhadrian.ratings
 
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -71,6 +73,40 @@ data class Title(
     }
 }
 
+/** How much of a date is known. */
+@Serializable
+enum class Exact { Day, Month, Year }
+
+/** When something happened. Of a month or a year [day] is the last day it can have been, so later things still come later. */
+data class When(val day: LocalDate, val exact: Exact = Exact.Day) {
+    /** The first day it can have been. */
+    val from: LocalDate
+        get() = when (exact) {
+            Exact.Day -> day
+            Exact.Month -> day.withDayOfMonth(1)
+            Exact.Year -> day.withDayOfYear(1)
+        }
+
+    fun same(other: When): Boolean = exact == other.exact && from == other.from
+
+    companion object {
+        /** Whatever is known of a date; nothing is ever ahead of [today]. */
+        fun of(year: Int, month: Int?, day: Int?, today: LocalDate): When = when {
+            month == null -> When(minOf(LocalDate.of(year, 12, 31), today), Exact.Year)
+            day == null -> When(minOf(YearMonth.of(year, month).atEndOfMonth(), today), Exact.Month)
+            else -> When(minOf(LocalDate.of(year, month, day), today))
+        }
+    }
+}
+
+/** The same, as it is stored. */
+@Serializable
+data class Stamp(val day: Long, val exact: Exact = Exact.Day) {
+    val date: When get() = When(LocalDate.ofEpochDay(day), exact)
+}
+
+fun When.stamp() = Stamp(day.toEpochDay(), exact)
+
 /** One thing watched or heard on one day, with or without a score. */
 @Serializable
 data class Entry(
@@ -81,7 +117,11 @@ data class Entry(
     val day: Long,
     val score: Int? = null,
     val note: String = "",
-)
+    /** Whether [day] is meant, or only its month or its year. */
+    val exact: Exact = Exact.Day,
+) {
+    val date: When get() = When(LocalDate.ofEpochDay(day), exact)
+}
 
 /** Something for later. */
 @Serializable
@@ -92,6 +132,8 @@ data class Library(
     val titles: List<Title> = emptyList(),
     val entries: List<Entry> = emptyList(),
     val later: List<Wish> = emptyList(),
+    /** The day that was picked last for a series or an album; its next rating begins there, until another one is chosen. */
+    val dates: Map<String, Stamp> = emptyMap(),
 ) {
     /** Adds the title, or brings it up to date. */
     fun with(title: Title): Library = if (titles.any { it.id == title.id }) copy(titles = titles.map { if (it.id == title.id) title else it }) else copy(titles = titles + title)
@@ -112,7 +154,7 @@ data class Library(
     /** Nothing stays that nobody asked for: titles without an entry and without a wish go. */
     fun tidied(): Library {
         val used = entries.mapTo(HashSet()) { it.title } + later.map { it.title }
-        return if (titles.all { it.id in used }) this else copy(titles = titles.filter { it.id in used })
+        return if (titles.all { it.id in used } && dates.keys.all { it in used }) this else copy(titles = titles.filter { it.id in used }, dates = dates.filterKeys { it in used })
     }
 }
 

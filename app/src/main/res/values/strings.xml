@@ -19,6 +19,17 @@
     <string name="yesterday">Yesterday</string>
     <string name="other_day">Other day</string>
     <string name="choose">Choose</string>
+    <string name="when_was_it">When was it?</string>
+    <string name="no_date">No date yet</string>
+    <string name="year">Year</string>
+    <string name="month">Month</string>
+    <string name="day">Day</string>
+    <string name="which_year">Which year?</string>
+    <string name="year_is_enough">The year alone is enough</string>
+    <string name="month_is_enough">The month alone is enough</string>
+    <string name="day_can_wait">Skip the day if you forgot it</string>
+    <!-- Some time in February 2024 -->
+    <string name="some_time_in">Some time in %1$s</string>
     <string name="this_week">This week</string>
     <!-- Earlier in December -->
     <string name="earlier_in">Earlier in %1$s</string>
@@ -67,6 +78,26 @@
     <string name="change_score">Your score, %1$s. Change it</string>
     <string name="score_spoken">Your score, %1$s</string>
     <string name="save">Save</string>
+    <string name="save_next">Save and next</string>
+    <string name="one_before">The one before</string>
+    <!-- 3 of 8, Storm Glass -->
+    <string name="part_of">%1$d of %2$d, %3$s</string>
+    <!-- Season 1 as a whole -->
+    <string name="as_a_whole">%1$s as a whole</string>
+    <string name="on_average_of">%1$s, on average</string>
+    <string name="changing_part">Changing %1$s</string>
+    <string name="rate_all">Rate all</string>
+    <string name="rate_all_tracks">Rate all tracks</string>
+    <string name="rate_all_episodes">Rate all episodes</string>
+    <string name="all_tracks">All tracks</string>
+    <string name="all_episodes">All episodes</string>
+    <string name="for_all_below">for everything below</string>
+    <string name="for_new_below">for new ratings</string>
+    <string name="no_score">No score yet</string>
+    <plurals name="save_ratings">
+        <item quantity="one">Save %1$d rating</item>
+        <item quantity="other">Save %1$d ratings</item>
+    </plurals>
     <string name="undo">Undo</string>
     <string name="saved">Saved</string>
     <string name="changed">Changed</string>
