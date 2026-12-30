@@ -11,6 +11,9 @@ done
 # The screen has the size of the design, 412 by 892, at two pixels each.
 adb shell wm size 824x1784
 adb shell wm density 320
+# "Something isn't responding" of another app must not lie over the pictures.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
 adb install -r apk/app-debug.apk && adb install -r apk/app-debug-androidTest.apk || exit 1
 # Each test has 45 seconds, all together four minutes: a stuck emulator ends quickly and says where.
