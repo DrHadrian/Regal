@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- A filter that is taken away closes its place little by little, and its neighbours follow
+- A filter in the diary's calendar is no longer half behind the heading, and a page that is too short to scroll away its heading goes back to its beginning
+- "Reset" is joined to "Show titles", like "Save" and "Save and next"
+
 ## 0.4.0
 
 - Library, Later and Diary can be sorted and filtered: by score, length, genre, year and more. The button is at the end of "All, Music, Films, Series", which the diary has now, too

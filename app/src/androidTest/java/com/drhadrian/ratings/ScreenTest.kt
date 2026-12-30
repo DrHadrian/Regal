@@ -37,6 +37,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -680,5 +681,48 @@ class ScreenTest {
         screen.waitForIdle()
         screen.onAllNodesWithText("Season 2", substring = true).onFirst().assertExists()
         screen.onAllNodesWithText("Season 1", substring = true).assertCountEquals(0)
+    }
+
+    /** What goes makes room little by little, in every list, and nothing is left where it was. */
+    @Test
+    fun aFilterThatGoesClosesItsPlace() {
+        val model = show(dark = true)
+        fun top(text: String) = screen.onAllNodesWithText(text).onFirst().fetchSemanticsNode().positionInRoot.y / screen.density.density
+        fun between(from: Float, to: Float, text: String, start: () -> Unit) {
+            screen.mainClock.autoAdvance = false
+            start()
+            val way = List(12) { screen.mainClock.advanceTimeBy(16); top(text) }
+            screen.mainClock.autoAdvance = true
+            screen.waitForIdle()
+            assertEquals("$text ends", to, top(text), 1f)
+            assertTrue("$text is on its way: $way", way.count { it > minOf(from, to) + 2 && it < maxOf(from, to) - 2 } >= 3)
+        }
+        screen.runOnIdle { model.choose(Tab.Diary); model.filter(Which.Diary) { Filter(only = setOf(Only.Noted, Only.Unrated)) } }
+        screen.runOnIdle { model.filter(Which.Diary) { Filter() } }
+        tap("Show as a calendar")
+        screen.waitForIdle()
+        val bare = top("December")
+        // Coming: the filter isn't hidden behind the heading.
+        screen.runOnIdle { model.filter(Which.Diary) { Filter(only = setOf(Only.Noted)) } }
+        screen.waitForIdle()
+        val full = top("December")
+        assertEquals("a row of 40 with 16 around it", 56f, full - bare, 1f)
+        between(full, bare, "December") { screen.runOnUiThread { model.filter(Which.Diary) { Filter() } } }
+        // A little scrolling on a short page doesn't leave anything half covered.
+        screen.runOnIdle { model.filter(Which.Diary) { Filter(only = setOf(Only.Noted)) } }
+        screen.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(center, center - Offset(0f, 60f), 600) }
+        screen.waitForIdle()
+        val rest = full - top("December")
+        assertTrue("$rest", rest < 1 || rest >= 55)
+        shot("filter-calendar-rest")
+
+        screen.runOnIdle { model.filter(Which.Diary) { Filter() }; model.choose(Tab.Library) }
+        screen.waitForIdle()
+        val tile = top("June, Repeating")
+        screen.runOnIdle { model.filter(Which.Library) { Filter(from = 50) } }
+        screen.waitForIdle()
+        assertEquals(56f, top("June, Repeating") - tile, 1f)
+        halfway("filter-goes", 80) { screen.runOnUiThread { model.filter(Which.Library) { Filter() } } }
+        assertEquals(tile, top("June, Repeating"), 1f)
     }
 }

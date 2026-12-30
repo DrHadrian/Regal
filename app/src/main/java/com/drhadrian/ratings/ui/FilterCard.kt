@@ -4,11 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -32,7 +35,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,6 +67,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.By
@@ -156,15 +162,55 @@ fun KindRow(model: AppModel, which: Which) {
 
 /** The filters in use, above the list. A tap takes one away. */
 @Composable
-fun Tags(model: AppModel, which: Which, modifier: Modifier = Modifier) {
+private fun Tags(model: AppModel, which: Which, modifier: Modifier = Modifier) {
     val filter = model.filter(which)
-    val take = { change: (Filter) -> Filter -> model.filter(which, change) }
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-        if (!filter.anyScore) Tag(scoresName(filter)) { take { it.copy(from = 0, to = HIGHEST) } }
-        if (filter.minutes > 0) Tag(lengthName(filter.minutes)) { take { it.copy(minutes = 0) } }
-        filter.genres.forEach { one -> Tag(one) { take { it.copy(genres = it.genres - one) } } }
-        filter.only.forEach { one -> Tag(onlyName(one)) { take { it.copy(only = it.only - one) } } }
-        filter.years.forEach { one -> Tag(yearsName(one)) { take { it.copy(years = it.years - one) } } }
+    val now = buildList<Triple<Any, String, (Filter) -> Filter>> {
+        if (!filter.anyScore) add(Triple("score", scoresName(filter)) { it.copy(from = 0, to = HIGHEST) })
+        if (filter.minutes > 0) add(Triple("length", lengthName(filter.minutes)) { it.copy(minutes = 0) })
+        for (one in filter.genres) add(Triple("genre $one", one) { it.copy(genres = it.genres - one) })
+        for (one in filter.only) add(Triple(one, onlyName(one)) { it.copy(only = it.only - one) })
+        for (one in filter.years) add(Triple(one, yearsName(one)) { it.copy(years = it.years - one) })
+    }
+    // A tag that goes makes room little by little, so it is still there for a moment.
+    val shown = remember { mutableStateListOf<Shown>().apply { now.forEach { add(Shown(it.first, it.second, it.third, true)) } } }
+    LaunchedEffect(now.map { it.first to it.second }) {
+        // The last one goes together with its whole row.
+        if (now.isEmpty()) return@LaunchedEffect
+        shown.removeAll { it.there.isIdle && !it.there.currentState }
+        shown.forEach { old -> old.there.targetState = now.any { it.first == old.key } }
+        now.forEachIndexed { i, (key, name, without) ->
+            val old = shown.find { it.key == key }
+            if (old != null) old.name = name else shown.add((if (i == 0) 0 else shown.indexOfFirst { it.key == now[i - 1].first } + 1), Shown(key, name, without, false))
+        }
+    }
+    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp)) {
+        shown.forEach { tag ->
+            key(tag.key) {
+                AnimatedVisibility(tag.there, enter = expandHorizontally(Motion.move()) + fadeIn(Motion.color()), exit = shrinkHorizontally(Motion.move()) + fadeOut(Motion.color())) {
+                    Box(Modifier.padding(end = 8.dp)) { Tag(tag.name) { model.filter(which, tag.without) } }
+                }
+            }
+        }
+    }
+}
+
+/** A tag that is there, is coming or is going. */
+private class Shown(val key: Any, name: String, val without: (Filter) -> Filter, atOnce: Boolean) {
+    var name by mutableStateOf(name)
+    val there = MutableTransitionState(atOnce).apply { targetState = true }
+}
+
+/** Whether the filters in use have a row above the list. It stays in the list until it has closed, so that nothing jumps. */
+@Composable
+fun rememberTagRow(used: Boolean): MutableTransitionState<Boolean> = remember { MutableTransitionState(used) }.apply { targetState = used }
+
+val MutableTransitionState<Boolean>.needsRoom: Boolean get() = currentState || targetState
+
+/** The row with the filters in use: what is below moves aside for it and closes up behind it. [top] and [bottom] belong to it and go with it. */
+@Composable
+fun TagRow(model: AppModel, which: Which, there: MutableTransitionState<Boolean>, modifier: Modifier = Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp) {
+    Box(modifier) {
+        AnimatedVisibility(there, enter = expandVertically(Motion.move()) + fadeIn(Motion.color()), exit = shrinkVertically(Motion.move()) + fadeOut(Motion.color())) { Tags(model, which, Modifier.padding(top = top, bottom = bottom)) }
     }
 }
 
@@ -303,11 +349,13 @@ private fun Buttons(model: AppModel, which: Which, count: Int, dirty: Boolean) {
     val high = Modifier.fillMaxWidth().height(56.dp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         AnimatedVisibility(dirty, enter = expandHorizontally(Motion.move()) + fadeIn(Motion.color()), exit = shrinkHorizontally(Motion.move()) + fadeOut(Motion.color())) {
-            Press({ view.takeBack(); model.reset(which) }, Modifier.padding(end = 12.dp), Modifier.height(56.dp), end, color = look.neutral) { Label(stringResource(R.string.reset), Type.bodySemibold.fixed(), Modifier.padding(horizontal = 24.dp)) }
+            Press({ view.takeBack(); model.reset(which) }, Modifier.padding(end = 4.dp), Modifier.height(56.dp), end, joined(0, 1, end, false), look.neutral) { Label(stringResource(R.string.reset), Type.bodySemibold.fixed(), Modifier.padding(horizontal = 24.dp)) }
         }
         val words = pluralStringResource(if (which == Which.Diary) R.plurals.show_entries else R.plurals.show_titles, count, count)
         val more = which == Which.Later
-        Press({ model.sift(null) }, Modifier.weight(1f), high, end, if (more) joined(0, 1, end, false) else null, tint.container) { Label(words, Type.bodySemibold.fixed(), color = tint.onContainer) }
+        // One set of buttons for one thing: what is joined to a neighbour has the small corners there.
+        val place = if (dirty) 1 else 0
+        Press({ model.sift(null) }, Modifier.weight(1f), high, end, joined(place, place + if (more) 1 else 0, end, false), tint.container) { Label(words, Type.bodySemibold.fixed(), color = tint.onContainer) }
         if (more) Press({ if (count > 0) { view.confirm(); model.surprise() } }, Modifier.padding(start = 4.dp), Modifier.size(56.dp), end, joined(1, 1, end, false), tint.container, stringResource(R.string.surprise)) { Glyph(R.drawable.ic_shuffle, color = tint.onContainer) }
     }
 }

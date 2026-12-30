@@ -101,8 +101,9 @@ fun LibraryScreen(model: AppModel) {
     }
 }
 
+/** The space a grid has below everything also comes below the row of tags; so that this row can close to nothing, it brings the space above itself. */
 @Composable
-private fun edges() = PaddingValues(start = 16.dp, top = 152.dp + LocalEdge.current.top, end = 16.dp, bottom = endOf(true))
+private fun edges(tags: Boolean) = PaddingValues(start = 16.dp, top = (if (tags) 136 else 152).dp + LocalEdge.current.top, end = 16.dp, bottom = endOf(true))
 
 @Composable
 private fun BoxScope.Nothing(title: String, text: String, button: String?, onClick: () -> Unit) = Empty(title, text, Modifier.align(Alignment.TopStart).padding(top = 152.dp + LocalEdge.current.top), button, onClick)
@@ -110,11 +111,12 @@ private fun BoxScope.Nothing(title: String, text: String, button: String?, onCli
 @Composable
 private fun BoxScope.Rated(model: AppModel, grid: Boolean, lists: Lists) {
     val sieve = model.sieve(Which.Library)
+    val tags = rememberTagRow(sieve.filter.used)
     val today = model.today()
     if (sieve.empty && !sieve.filter.used) return Nothing(stringResource(R.string.empty_library), stringResource(R.string.empty_library_text), stringResource(R.string.add_something), model::add)
     if (grid) {
-        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.grid, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (sieve.filter.used) wide("tags") { Tags(model, Which.Library, Modifier.animateItem().beyond(16.dp)) }
+        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.grid, contentPadding = edges(tags.needsRoom), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (tags.needsRoom) wide("tags") { TagRow(model, Which.Library, tags, Modifier.beyond(16.dp), top = 16.dp) }
             if (sieve.count == 0) wide("nothing") { Box(Modifier.animateItem().beyond(16.dp)) { NothingFound() } }
             sieve.library.forEachIndexed { i, group ->
                 // The grid already has 16 between everything; a heading has 24 above and 12 below it.
@@ -124,7 +126,7 @@ private fun BoxScope.Rated(model: AppModel, grid: Boolean, lists: Lists) {
         }
     } else {
         LazyColumn(Modifier.fillMaxSize(), lists.list, contentPadding = PaddingValues(top = 148.dp + LocalEdge.current.top, bottom = endOf(true))) {
-            if (sieve.filter.used) item("tags") { Tags(model, Which.Library, Modifier.animateItem().padding(top = 4.dp, bottom = 12.dp)) }
+            if (tags.needsRoom) item("tags") { TagRow(model, Which.Library, tags, top = 4.dp, bottom = 12.dp) }
             if (sieve.count == 0) item("nothing") { Box(Modifier.animateItem().padding(top = 4.dp)) { NothingFound() } }
             sieve.library.forEachIndexed { i, group ->
                 if (group.heading != null) item("${group.heading}") { SectionTitle(headingName(group.heading, today), Modifier.animateItem().padding(start = 16.dp, top = if (i == 0) 4.dp else 24.dp, end = 16.dp, bottom = 4.dp)) }
@@ -160,17 +162,18 @@ fun TitleRow(title: Title, second: String, onClick: () -> Unit, modifier: Modifi
 @Composable
 private fun BoxScope.Later(model: AppModel, grid: Boolean, lists: Lists) {
     val sieve = model.sieve(Which.Later)
+    val tags = rememberTagRow(sieve.filter.used)
     val today = model.today()
     if (sieve.empty && !sieve.filter.used) return Nothing(stringResource(R.string.empty_later), stringResource(R.string.empty_later_text), stringResource(R.string.find_something), model::add)
     if (grid) {
-        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.laterGrid, contentPadding = edges(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (sieve.filter.used) wide("tags") { Tags(model, Which.Later, Modifier.animateItem().beyond(16.dp)) }
+        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), lists.laterGrid, contentPadding = edges(tags.needsRoom), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (tags.needsRoom) wide("tags") { TagRow(model, Which.Later, tags, Modifier.beyond(16.dp), top = 16.dp) }
             if (sieve.count == 0) wide("nothing") { Box(Modifier.animateItem().beyond(16.dp)) { NothingFound() } }
             items(sieve.later.flatMap { it.rows }, { it.title.id }) { row -> Tile(row.title, measured(row.title), null, Modifier.animateItem(), outOn(row.title, today), "later") { model.open(row.title, "later") } }
         }
     } else {
         LazyColumn(Modifier.fillMaxSize(), lists.laterList, contentPadding = PaddingValues(top = 152.dp + LocalEdge.current.top, bottom = endOf(true))) {
-            if (sieve.filter.used) item("tags") { Tags(model, Which.Later, Modifier.animateItem().padding(bottom = 16.dp)) }
+            if (tags.needsRoom) item("tags") { TagRow(model, Which.Later, tags, bottom = 16.dp) }
             if (sieve.count == 0) item("nothing") { Box(Modifier.animateItem()) { NothingFound() } }
             sieve.later.forEachIndexed { i, (heading, some) ->
                 if (heading != null) item("$heading") { SectionTitle(headingName(heading, today), Modifier.animateItem().padding(start = 16.dp, top = if (i == 0) 0.dp else 24.dp, end = 16.dp, bottom = 4.dp)) }

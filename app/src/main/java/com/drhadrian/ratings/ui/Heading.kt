@@ -104,7 +104,8 @@ fun BoxScope.Header(behind: Behind, height: Dp, page: ScrollableState?, title: @
             wait = launch {
                 delay(60)
                 val down = page.down()
-                if (!page.isScrollInProgress && down > 0 && down < rest && page.canScrollForward) page.animateScrollBy(if (down < rest / 2) -down.toFloat() else rest - down, Motion.quiet())
+                // A page that ends before it gets there goes back to its beginning.
+                if (!page.isScrollInProgress && down > 0 && down < rest) page.animateScrollBy(if (down < rest / 2 || !page.canScrollForward) -down.toFloat() else rest - down, Motion.quiet())
             }
         }
     }
