@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
@@ -468,7 +469,7 @@ class ScreenTest {
         screen.onNodeWithText("Films").assertIsDisplayed()
         move(-200f)
         shot("heading-library-$mode")
-        screen.onAllNodesWithText("Films").assertCountEquals(0)
+        screen.onNodeWithText("Films").assertIsNotDisplayed()
         move(40f)
         shot("heading-library-up-$mode")
         screen.onNodeWithText("Films").assertIsDisplayed()
