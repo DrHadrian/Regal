@@ -96,7 +96,10 @@ fun DatePicker(date: When, today: LocalDate, onClose: () -> Unit, onPick: (When)
             }
             Row(Modifier.padding(start = 24.dp, end = 16.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Label(stringResource(if (step == 0) R.string.year_is_enough else if (step == 1) R.string.month_is_enough else R.string.day_can_wait), Type.caption, Modifier.weight(1f), look.muted, lines = 2)
-                TintButton(stringResource(R.string.choose), { if (chosen != null) onPick(chosen); onClose() })
+                val tint = LocalTint.current
+                Press({ chosen?.let(onPick); onClose() }, size = Modifier.heightIn(min = 48.dp), color = if (chosen != null) tint.container else look.neutral, enabled = chosen != null) {
+                    Label(stringResource(R.string.choose), Type.bodySemibold.fixed(1.1f), Modifier.padding(horizontal = 24.dp), if (chosen != null) tint.onContainer else look.text.copy(alpha = 0.38f))
+                }
             }
         }
     }

@@ -234,12 +234,14 @@ private fun BoxScope.Hint(model: AppModel, rating: Rating, dragged: Boolean, shi
         }
     }
     val far = dragged && shift() > 120
+    val part = rating.part
+    val named = part != null && !part.isSeason || rating.trail != null
+    // Which one of many it is matters more than the hint, so there it only comes with the finger.
     val hint = when {
         touched && far -> R.string.let_go
-        touched && (dragged || !quiet) -> R.string.swipe_to_save
+        touched && (dragged || !quiet && !named) -> R.string.swipe_to_save
         else -> null
     }
-    val part = rating.part
     // Of many parts it says which one; there is no page behind the card that would.
     val about = when {
         part != null && rating.trail != null && part.isSeason -> stringResource(R.string.as_a_whole, seasonName(part.season))
@@ -250,7 +252,6 @@ private fun BoxScope.Hint(model: AppModel, rating: Rating, dragged: Boolean, shi
         rating.sort == Sort.Again -> stringResource(R.string.another)
         else -> null
     }
-    val named = part != null && !part.isSeason || rating.trail != null
     val shown = hint?.let { stringResource(it) } ?: about
     val alpha by animateFloatAsState(if (dragged || named && hint == null) 1f else 0.65f, Motion.quiet())
     Crossfade(shown to (named && hint == null), Modifier.align(Alignment.TopCenter).padding(start = 60.dp, top = if (named) 20.dp else 22.dp, end = 60.dp).alpha(alpha), Motion.quiet()) { (text, strong) ->

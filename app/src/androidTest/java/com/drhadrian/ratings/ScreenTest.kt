@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -375,12 +376,12 @@ class ScreenTest {
         screen.onAllNodesWithText("In your library").assertCountEquals(1)
     }
 
-    /** A window of its own lies over the page, so this takes the whole screen. */
-    private fun whole(name: String) {
+    /** The picture of a window that lies over the page. */
+    private fun window(name: String) {
         screen.waitForIdle()
         Thread.sleep(500)
         val folder = File(instrumentation.targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
-        File(folder, "$name.png").outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(folder, "$name.png").outputStream().use { screen.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
@@ -393,11 +394,11 @@ class ScreenTest {
         screen.waitForIdle()
         screen.onNodeWithContentDescription("Today. Change the day").performClick()
         screen.onNodeWithText("Other day").performClick()
-        whole("date-year")
+        window("date-year")
         screen.onNodeWithText("2024").performClick()
-        whole("date-month")
+        window("date-month")
         screen.onNodeWithText("February").performClick()
-        whole("date-day")
+        window("date-day")
         screen.onNodeWithText("Choose").performClick()
         screen.waitForIdle()
         screen.onNodeWithContentDescription("February 2024. Change the day").assertExists()
