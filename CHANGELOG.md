@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- A day is picked from a calendar again, with "Day, Month, Year" above it for when the day is forgotten. The name of the month opens all years
+
 ## 0.3.0
 
 - Albums that were begun have a row of their own on Home, "Still listening". One leaves with its last track, or once the album itself is rated

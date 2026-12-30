@@ -20,14 +20,16 @@
     <string name="other_day">Other day</string>
     <string name="choose">Choose</string>
     <string name="when_was_it">When was it?</string>
-    <string name="no_date">No date yet</string>
     <string name="year">Year</string>
     <string name="month">Month</string>
     <string name="day">Day</string>
     <string name="which_year">Which year?</string>
-    <string name="year_is_enough">The year alone is enough</string>
-    <string name="month_is_enough">The month alone is enough</string>
-    <string name="day_can_wait">Skip the day if you forgot it</string>
+    <string name="choose_year">%1$s. Choose the year</string>
+    <string name="earlier_year">Earlier year</string>
+    <string name="later_year">Later year</string>
+    <string name="forgot_day">Forgot the day? Pick a month</string>
+    <string name="any_day_month">Any day in this month</string>
+    <string name="any_day_year">Any day in this year</string>
     <!-- Some time in February 2024 -->
     <string name="some_time_in">Some time in %1$s</string>
     <string name="this_week">This week</string>

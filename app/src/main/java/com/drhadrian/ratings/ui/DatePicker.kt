@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -43,67 +44,104 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+/** What the dialog shows: the days of a month, the months of a year, or years. */
+private data class Leaf(val exact: Exact, val years: Boolean, val month: YearMonth)
+
 /**
- * First the year, then the month, then the day. It can end after any of them: nobody has to know the day of something from years ago.
- * [date] is where it begins; from today it begins with nothing.
+ * A calendar. Above it stands how much of the date is known: whoever forgot the day picks a month or a year instead.
+ * The name of the month opens all years, so nobody has to go back month by month.
  */
 @Composable
 fun DatePicker(date: When, today: LocalDate, onClose: () -> Unit, onPick: (When) -> Unit) {
     val look = LocalLook.current
     val view = LocalView.current
-    val known = date.exact != Exact.Day || date.day < today.minusDays(1)
-    var year by remember { mutableStateOf(date.day.year.takeIf { known }) }
-    var month by remember { mutableStateOf(date.day.monthValue.takeIf { known && date.exact != Exact.Year }) }
-    var day by remember { mutableStateOf(date.day.dayOfMonth.takeIf { known && date.exact == Exact.Day }) }
-    var step by remember { mutableStateOf(if (!known) 0 else if (date.exact == Exact.Year) 1 else 2) }
-    val chosen = year?.let { When.of(it, month, day, today) }
-    val words = when {
-        chosen == null -> stringResource(R.string.no_date)
-        chosen.exact == Exact.Month -> monthWords(chosen.day.year, chosen.day.month)
-        else -> if (chosen.exact == Exact.Year) "$year" else shortDate(chosen.day, today)
+    val now = YearMonth.from(today)
+    var chosen by remember { mutableStateOf(date) }
+    var leaf by remember { mutableStateOf(Leaf(date.exact, false, YearMonth.from(date.day))) }
+    val month = leaf.month
+    // Of a year only the year is told, so its list needs no way back to the months.
+    val lists = leaf.years || leaf.exact == Exact.Year
+    val step = if (leaf.exact == Exact.Month) 12L else 1L
+    val words = when (chosen.exact) {
+        Exact.Day -> shortDate(chosen.day, today)
+        Exact.Month -> monthWords(chosen.day.year, chosen.day.month)
+        Exact.Year -> "${chosen.day.year}"
+    }
+    val go = { to: YearMonth ->
+        view.choose()
+        leaf = leaf.copy(years = false, month = minOf(to, now))
     }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth().clip(Soft(Corner.panel)).background(look.raised).verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 16.dp)) {
             Label(stringResource(R.string.when_was_it), Type.labelMedium, Modifier.padding(horizontal = 24.dp), look.muted)
-            Label(words, Type.display.fixed(1.1f), Modifier.padding(start = 24.dp, top = 4.dp, end = 24.dp).semantics { heading() }, if (chosen == null) look.muted else look.text)
-            Segments(
-                listOf(year?.toString() ?: stringResource(R.string.year), month?.let { shortMonth(Month.of(it)) } ?: stringResource(R.string.month), day?.toString() ?: stringResource(R.string.day)), step,
-                Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
-            ) { if (it == 0 || it == 1 && year != null || month != null) step = it }
-            AnimatedContent(step, transitionSpec = { Moves.beside(targetState > initialState) }) { now ->
-                Column(Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp).height(348.dp)) {
-                    val name = if (now == 0 || year == null) stringResource(R.string.which_year) else if (now == 1 || month == null) "$year" else monthWords(year!!, Month.of(month!!))
-                    Box(Modifier.heightIn(min = 48.dp), Alignment.CenterStart) { Label(name, Type.title.fixed(1.1f)) }
-                    when (now) {
-                        0 -> Grid((today.year downTo 1950).toList(), { "$it" }, { it == year }, { true }) {
-                            view.choose()
-                            if (it != year) {
-                                month = null
-                                day = null
+            Label(words, Type.display.fixed(1.1f), Modifier.padding(start = 24.dp, top = 4.dp, end = 24.dp).semantics { heading() })
+            Segments(listOf(R.string.day, R.string.month, R.string.year).map { stringResource(it) }, leaf.exact.ordinal, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)) {
+                val exact = Exact.entries[it]
+                if (exact != leaf.exact) {
+                    // What is on the page is meant; a day is only meant once it is tapped.
+                    if (exact != Exact.Day) chosen = When.of(month.year, month.monthValue.takeIf { exact == Exact.Month }, null, today)
+                    leaf = Leaf(exact, false, month)
+                }
+            }
+            Row(Modifier.padding(start = 16.dp, top = 8.dp, end = 4.dp).fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (lists) {
+                    Label(stringResource(R.string.which_year), Type.title.fixed(1.1f), Modifier.weight(1f))
+                } else {
+                    val name = if (leaf.exact == Exact.Month) "${month.year}" else monthWords(month.year, month.month)
+                    Box(Modifier.weight(1f)) {
+                        // The ground that is pressed reaches further out, so the text stays in line.
+                        Press({ leaf = leaf.copy(years = true) }, Modifier.offset(x = (-12).dp), Modifier.heightIn(min = 48.dp), label = stringResource(R.string.choose_year, name)) {
+                            Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                                Label(name, Type.title.fixed(1.1f), Modifier.weight(1f, false))
+                                Glyph(R.drawable.ic_down, Modifier.size(20.dp), look.muted)
                             }
-                            year = it
-                            step = 1
                         }
-                        1 -> Grid((1..12).toList(), { fullMonth(Month.of(it)) }, { it == month }, { YearMonth.of(year ?: today.year, it) <= YearMonth.from(today) }) {
+                    }
+                    val earlier = if (leaf.exact == Exact.Month) month.year > FIRST else month > YearMonth.of(FIRST, 1)
+                    val later = if (leaf.exact == Exact.Month) month.year < now.year else month < now
+                    IconButton(R.drawable.ic_left, stringResource(if (leaf.exact == Exact.Month) R.string.earlier_year else R.string.earlier_month), { go(month.minusMonths(step)) }, enabled = earlier)
+                    IconButton(R.drawable.ic_right, stringResource(if (leaf.exact == Exact.Month) R.string.later_year else R.string.later_month), { go(month.plusMonths(step)) }, enabled = later)
+                }
+            }
+            AnimatedContent(
+                leaf, Modifier.height(300.dp),
+                transitionSpec = { if (targetState.exact == initialState.exact && targetState.years == initialState.years) Moves.beside(targetState.month > initialState.month) else Moves.through() },
+                contentKey = { if (it.years || it.exact == Exact.Year) "years" else if (it.exact == Exact.Month) "${it.month.year}" else "${it.month}" },
+            ) { one ->
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    when {
+                        one.exact == Exact.Year -> Grid((today.year downTo FIRST).toList(), { "$it" }, { it == chosen.day.year }, { true }) {
                             view.choose()
-                            if (it != month) day = null
-                            month = it
-                            step = 2
+                            chosen = When.of(it, null, null, today)
+                            leaf = leaf.copy(month = minOf(month.withYear(it), now))
                         }
-                        else -> Days(YearMonth.of(year ?: today.year, month ?: 1), day, today) { view.choose(); day = it }
+                        one.years -> Grid((today.year downTo FIRST).toList(), { "$it" }, { it == one.month.year }, { true }) { go(month.withYear(it)) }
+                        one.exact == Exact.Month -> Grid((1..12).toList(), { shortMonth(Month.of(it)) }, { chosen.exact == Exact.Month && YearMonth.from(chosen.day) == one.month.withMonth(it) }, { one.month.withMonth(it) <= now }) {
+                            view.choose()
+                            chosen = When.of(one.month.year, it, null, today)
+                            leaf = leaf.copy(month = one.month.withMonth(it))
+                        }
+                        else -> Days(one.month, chosen.day.dayOfMonth.takeIf { chosen.exact == Exact.Day && YearMonth.from(chosen.day) == one.month }, today) {
+                            view.choose()
+                            chosen = When(one.month.atDay(it))
+                        }
                     }
                 }
             }
             Row(Modifier.padding(start = 24.dp, end = 16.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                Label(stringResource(if (step == 0) R.string.year_is_enough else if (step == 1) R.string.month_is_enough else R.string.day_can_wait), Type.caption, Modifier.weight(1f), look.muted, lines = 2)
-                val tint = LocalTint.current
-                Press({ chosen?.let(onPick); onClose() }, size = Modifier.heightIn(min = 48.dp), color = if (chosen != null) tint.container else look.neutral, enabled = chosen != null) {
-                    Label(stringResource(R.string.choose), Type.bodySemibold.fixed(1.1f), Modifier.padding(horizontal = 24.dp), if (chosen != null) tint.onContainer else look.text.copy(alpha = 0.38f))
+                val tip = when (leaf.exact) {
+                    Exact.Day -> R.string.forgot_day
+                    Exact.Month -> R.string.any_day_month
+                    Exact.Year -> R.string.any_day_year
                 }
+                Label(stringResource(tip), Type.caption, Modifier.weight(1f), look.muted, lines = 2)
+                TintButton(stringResource(R.string.choose), { onPick(chosen); onClose() })
             }
         }
     }
 }
+
+private const val FIRST = 1950
 
 private fun fullMonth(month: Month): String = month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
 private fun shortMonth(month: Month): String = month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
