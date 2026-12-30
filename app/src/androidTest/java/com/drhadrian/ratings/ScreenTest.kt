@@ -709,12 +709,16 @@ class ScreenTest {
         assertEquals("a row of 40 with 16 around it", 56f, full - bare, 1f)
         between(full, bare, "December") { screen.runOnUiThread { model.filter(Which.Diary) { Filter() } } }
         // A little scrolling on a short page doesn't leave anything half covered.
-        screen.runOnIdle { model.filter(Which.Diary) { Filter(only = setOf(Only.Noted)) } }
-        screen.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(center, center - Offset(0f, 60f), 600) }
-        screen.waitForIdle()
-        val rest = full - top("December")
-        assertTrue("$rest", rest < 1 || rest >= 55)
-        shot("filter-calendar-rest")
+        for (only in listOf(setOf(Only.Noted), setOf(Only.Noted, Only.Unrated))) {
+            screen.runOnIdle { model.filter(Which.Diary) { Filter(only = only) } }
+            screen.waitForIdle()
+            screen.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(center, center - Offset(0f, 100f), 600) }
+            screen.mainClock.advanceTimeBy(1_500)
+            screen.waitForIdle()
+            val rest = full - top("December")
+            assertTrue("$only $rest", rest < 1 || rest >= 55)
+            shot("filter-calendar-rest-${only.size}")
+        }
 
         screen.runOnIdle { model.filter(Which.Diary) { Filter() }; model.choose(Tab.Library) }
         screen.waitForIdle()

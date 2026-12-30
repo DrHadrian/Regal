@@ -89,7 +89,7 @@ fun DiaryScreen(model: AppModel) {
                 else -> AnimatedContent(calendar, transitionSpec = { Moves.through() }) { if (it) Calendar(model, rows, month, tags) else DiaryList(model, rows, list, tags) }
             }
         }
-        Header(behind, if (blank) 92.dp else 144.dp, if (rows.isEmpty()) null else if (calendar) month else list, { PageTitle(stringResource(R.string.diary)) }, {
+        Header(behind, if (blank) 92.dp else 144.dp, if (blank) null else if (calendar) month else if (rows.isEmpty()) null else list, { PageTitle(stringResource(R.string.diary)) }, {
             if (!blank) IconButton(if (calendar) R.drawable.ic_list else R.drawable.ic_grid, stringResource(if (calendar) R.string.show_list else R.string.show_calendar), { calendar = !calendar })
         }, below = if (blank) null else { { KindRow(model, Which.Diary) } })
     }
