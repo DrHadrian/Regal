@@ -445,4 +445,78 @@ class AppModelTest {
         model.removeScore(album)
         assertEquals(70, model.overview.score("a"))
     }
+
+    private val both = Title("b", Kind.Series, "Both", parts = listOf(Part("b1", "One", 1, 1), Part("b2", "Two", 2, 1), Part("c1", "New", 1, 2), Part("c2", "Newer", 2, 2)))
+
+    @Test
+    fun `rating all keeps every season until one step saves them, and one step takes them back`() = test {
+        val model = model()
+        model.rateAll(both, 1)
+        model.setAll(both.parts[0], 80)
+        model.seasonOfAll(2)
+        assertEquals(listOf("c1", "c2"), model.batch!!.parts.map { it.id })
+        assertEquals("what is set aside still counts", 1, model.allChanges)
+        model.setAll(both.parts[2], 60)
+        model.setAll(both.season(2), 65)
+        assertEquals(3, model.allChanges)
+        model.seasonOfAll(1)
+        assertEquals("still there", mapOf<String?, Int>("b1" to 80), model.batch!!.scores)
+        assertEquals(3, model.allChanges)
+        model.saveAll()
+        assertNull(model.batch)
+        assertEquals(0, model.allChanges)
+        assertEquals(emptyList<Page>(), model.pages.toList())
+        assertEquals(mapOf("b1" to 80, "c1" to 60, seasonId(2) to 65), store.kept.entries.associate { it.part to it.score })
+        assertEquals("each has an id of its own", 3, store.kept.entries.map { it.id }.distinct().size)
+        model.message!!.back()
+        assertEquals(Library(), store.kept)
+    }
+
+    @Test
+    fun `every season of the page has its own day`() = test {
+        val day = today.toEpochDay()
+        val march = When.of(2025, 3, null, today)
+        val model = model(Library(listOf(both), listOf(Entry(1, "b", "b1", day - 9, 80), Entry(2, "b", "c1", day - 5, 70), Entry(3, "b", "c2", day - 3, 70))))
+        model.rateAll(both, 2)
+        assertEquals("its ratings have different days", When(today), model.batch!!.date)
+        model.seasonOfAll(1)
+        assertEquals("the day of what is there", When(today.minusDays(9)), model.batch!!.date)
+        model.pickAll(february)
+        model.seasonOfAll(2)
+        assertEquals("the day picked for the other season", february to false, model.batch!!.let { it.date to it.dated })
+        assertEquals("which moves nothing here", 1, model.allChanges)
+        model.setAll(both.season(2), 75)
+        model.saveAll()
+        assertEquals(listOf(february.stamp(), Stamp(day - 5), Stamp(day - 3), february.stamp()), store.kept.entries.map { it.date.stamp() })
+        assertEquals("the only one that was picked", february.stamp(), store.kept.dates["b"])
+        model.rateAll(both, 1)
+        model.pickAll(february)
+        model.seasonOfAll(2)
+        model.pickAll(march)
+        model.seasonOfAll(1)
+        assertTrue("each keeps its own", model.batch!!.date.same(february))
+        model.seasonOfAll(2)
+        model.saveAll()
+        assertEquals("the one shown last", march.stamp(), store.kept.dates["b"])
+        assertEquals(listOf(Exact.Month to 2, Exact.Month to 3), listOf("b1", "c1").map { part -> model.overview.latest("b", part)!!.date.let { it.exact to it.day.monthValue } })
+    }
+
+    @Test
+    fun `leaving offers to save a season that isn't shown any more`() = test {
+        val model = model()
+        model.rateAll(both, 1)
+        model.setAll(both.parts[1], 90)
+        model.seasonOfAll(2)
+        model.back()
+        assertEquals(Word.NotSaved, model.message!!.word)
+        assertEquals(Library(), store.kept)
+        model.message!!.back()
+        assertEquals(listOf("b2" to 90), store.kept.entries.map { it.part to it.score })
+        model.forget()
+        model.rateAll(both, 1)
+        model.seasonOfAll(2)
+        assertEquals("nothing is left of the last time", 0, model.allChanges)
+        model.back()
+        assertNull("only looking around", model.message)
+    }
 }

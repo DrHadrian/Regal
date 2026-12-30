@@ -91,10 +91,9 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
 
     fun back() {
         val page = pages.removeLastOrNull()
-        val left = batch
-        if (page is Page.All && left != null) {
-            batch = null
-            if (left.touched) message = Message(next(), Word.NotSaved) { write(left) }
+        if (page is Page.All) {
+            val left = closeAll()
+            if (left.isNotEmpty()) message = Message(next(), Word.NotSaved) { write(left) }
         }
     }
 
@@ -297,15 +296,34 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     var batch by mutableStateOf<Batch?>(null)
         private set
 
+    /** The other seasons of the series that something was set for while the page is open, the last one shown at the end. */
+    private var aside by mutableStateOf<List<Batch>>(emptyList())
+
     fun rateAll(title: Title, season: Int?) {
+        val new = batchOf(known(title.id) ?: title, season)
+        message = null
+        aside = emptyList()
+        batch = new
+        pages += Page.All(title.id, new.season)
+    }
+
+    /** The page goes on with another season. What was set for the one before is kept until everything is saved. */
+    fun seasonOfAll(season: Int) {
+        val left = batch ?: return
+        if (left.season == null || left.season == season) return
+        val kept = if (left.touched) aside + left else aside
+        batch = kept.find { it.season == season } ?: batchOf(left.title, season, kept.lastOrNull { it.dated }?.date)
+        aside = kept.filter { it.season != season }
+    }
+
+    /** @param picked the day that was chosen for another season on the same page. */
+    private fun batchOf(title: Title, season: Int?, picked: When? = null): Batch {
         val whole = if (title.kind == Kind.Series) title.season(season ?: title.seasonNumbers.first()) else null
         val parts = line(title, whole?.season)
         // When all that is there has the same day, that is the day of this page.
         val there = (parts + whole).mapNotNull { overview.history(title.id, it?.id).firstOrNull()?.date }
-        val date = there.firstOrNull()?.takeIf { one -> there.all { it.same(one) } } ?: remembered(title)
-        message = null
-        batch = Batch(known(title.id) ?: title, whole?.season, whole, parts, date)
-        pages += Page.All(title.id, whole?.season)
+        val date = there.firstOrNull()?.takeIf { one -> there.all { it.same(one) } } ?: picked ?: remembered(title)
+        return Batch(title, whole?.season, whole, parts, date)
     }
 
     fun setAll(part: Part?, value: Int) {
@@ -319,18 +337,31 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
     /** The ratings that saving would write or change. */
     fun changes(batch: Batch): Int = (batch.parts.map { it.id } + batch.whole?.id).count { it in batch.scores || batch.dated && overview.score(batch.title.id, it) != null && overview.latest(batch.title.id, it)?.score != null }
 
+    /** The same for all seasons of the page together. */
+    val allChanges: Int get() = (aside + listOfNotNull(batch)).sumOf { changes(it) }
+
     fun saveAll() {
-        val done = batch ?: return
-        batch = null
+        if (batch == null) return
         pages.removeLastOrNull()
-        if (done.touched) write(done)
+        val done = closeAll()
+        if (done.isNotEmpty()) write(done)
     }
 
-    private fun write(batch: Batch) = change(Word.Saved, batch.title) { library ->
-        val id = batch.title.id
-        val stamp = batch.date.stamp()
+    /** Ends the page and gives back what was set on it, the season that was shown at the end. */
+    private fun closeAll(): List<Batch> {
+        val all = aside + listOfNotNull(batch)
+        batch = null
+        aside = emptyList()
+        return all.filter { it.touched }
+    }
+
+    /** All seasons of one page are one step, which is also taken back at once. */
+    private fun write(batches: List<Batch>) = change(Word.Saved, batches.first().title) { library ->
+        val title = batches.first().title
+        val id = title.id
         val entries = library.entries.associateByTo(LinkedHashMap()) { it.id }
-        for (part in batch.parts.map { it.id } + batch.whole?.id) {
+        for (batch in batches) for (part in batch.parts.map { it.id } + batch.whole?.id) {
+            val stamp = batch.date.stamp()
             val value = batch.scores[part]
             val old = overview.latest(id, part)
             val rated = old?.score != null
@@ -340,7 +371,8 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
             val moved = if (batch.dated || old == null) entry.copy(day = stamp.day, exact = stamp.exact) else entry
             entries[entry.id] = moved.copy(score = value ?: entry.score)
         }
-        library.copy(entries = entries.values.toList(), later = library.later.filter { it.title != id }, dates = library.dates.with(batch.title, batch.date, if (batch.dated) true else null))
+        val dated = batches.lastOrNull { it.dated }
+        library.copy(entries = entries.values.toList(), later = library.later.filter { it.title != id }, dates = if (dated == null) library.dates else library.dates.with(title, dated.date, true))
     }
 
     /** Takes the entry on the card out of the diary. */

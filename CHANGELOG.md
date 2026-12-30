@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Albums that were begun have a row of their own on Home, "Still listening". One leaves with its last track, or once the album itself is rated
+- The page of such an album says how far it is, and its next track has the button "Rate"
+- An album or a season without a score of its own has the average of its tracks or episodes. A score of its own goes first; when it is removed, the average is back
+
+## 0.2.1
+
+- "Rate all" can change the season: tap the title of the page. What was set for the other seasons stays, and all of it is saved in one step
+
 ## 0.2.0
 
 For everything watched or heard long ago:

@@ -180,6 +180,9 @@ class ScreenTest {
         shot("large-film-new")
         screen.runOnIdle { model.open(titles[2]) }
         shot("large-series")
+        screen.runOnIdle { model.rateAll(titles[2], 1) }
+        shot("large-all")
+        screen.runOnIdle { model.back() }
         screen.runOnIdle { model.rate(titles[0]) }
         shot("large-rating-card")
         screen.runOnIdle { model.cancel(); model.choose(Tab.Library) }
@@ -438,6 +441,38 @@ class ScreenTest {
         screen.onNodeWithText("Undo").performClick()
         assertNull(model.overview.score("light", "light11"))
     }
+
+    /** Two seasons on one page: the title changes between them, and one button saves both. */
+    private fun changeTheSeason(mode: String, dark: Boolean) {
+        val model = show(dark = dark)
+        screen.runOnIdle { model.open(titles[2], season = 1) }
+        screen.waitForIdle()
+        screen.onNodeWithText("Rate all").performClick()
+        screen.onNodeWithContentDescription("Your score for One").performSemanticsAction(SemanticsActions.SetProgress) { it(8.4f) }
+        shot("all-season-one$mode")
+        screen.onNodeWithContentDescription("Season 1. Change the season").performClick()
+        window("all-season-menu$mode")
+        halfway("all-season-between$mode", 90) { screen.onNodeWithText("Season 2").performClick() }
+        screen.onNodeWithContentDescription("Your score for Two Keepers").performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+        shot("all-season-two$mode")
+        screen.onNodeWithText("Save 2 ratings").assertExists()
+        screen.onNodeWithContentDescription("Season 2. Change the season").performClick()
+        screen.onNodeWithText("Season 1").performClick()
+        screen.waitForIdle()
+        assertEquals("still there", 84, model.batch!!.scores["light11"])
+        screen.onNodeWithText("Save 2 ratings").performClick()
+        screen.waitForIdle()
+        val scores = { listOf("light11", "light22").map { model.overview.score("light", it) } }
+        assertEquals(listOf<Int?>(84, 70), scores())
+        screen.onNodeWithText("Undo").performClick()
+        assertEquals(listOf(null, 91), scores())
+    }
+
+    @Test
+    fun changeTheSeasonDark() = changeTheSeason("", true)
+
+    @Test
+    fun changeTheSeasonLight() = changeTheSeason("-light", false)
 
     @Test
     fun theDiaryOfLongAgo() {
