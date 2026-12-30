@@ -34,6 +34,7 @@ Albums come from Deezer and, when it has nothing, from Apple. Series come from T
 | File | Job |
 |---|---|
 | `Models.kt`, `Overview.kt` | What is stored, and everything worked out from it |
+| `Sieve.kt`, `Genres.kt` | Sorting and filters, and one word for each genre |
 | `AppModel.kt` | All state and every action, without Android screens |
 | `Catalogue.kt`, `Music.kt`, `Screen.kt`, `Web.kt` | The databases |
 | `Tint.kt` | The colour of a page from its picture, the colour of a score |

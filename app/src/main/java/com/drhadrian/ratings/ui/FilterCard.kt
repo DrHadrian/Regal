@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -249,7 +250,7 @@ private val ROW = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, botto
 
 @Composable
 private fun Head(text: String, end: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(horizontal = 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Label(text, Type.title.fixed(), Modifier.semantics { heading() })
         end()
     }
@@ -260,7 +261,7 @@ private fun Head(text: String, end: @Composable () -> Unit = {}) {
 private fun Turning(order: Order, onTurn: () -> Unit) {
     val turn by animateFloatAsState(if (order.turned) 180f else 0f, Motion.fast())
     // Its area reaches into the margin, so that the arrow stands at the edge.
-    Press(onTurn, Modifier.offset(x = 12.dp).requiredHeight(48.dp)) {
+    Press(onTurn, Modifier.offset(x = 12.dp).height(28.dp).requiredHeight(48.dp)) {
         Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Label(orderName(order), Type.medium.fixed())
             Glyph(R.drawable.ic_order, Modifier.offset(x = 4.dp).size(20.dp).graphicsLayer { rotationZ = turn })
