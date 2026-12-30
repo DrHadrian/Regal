@@ -204,10 +204,10 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
 
     private fun card(title: Title, about: Part?, entry: Entry? = null, again: Boolean = false): Rating {
         val old = if (again) null else entry ?: overview.latest(title.id, about?.id)
-        val best = overview.score(title.id, about?.id)
+        val best = overview.own(title.id, about?.id)
         val sort = if (again && best != null) Sort.Again else if (old?.score != null) Sort.Change else if (best != null) Sort.Again else Sort.First
         val date = old?.date ?: remembered(title)
-        return Rating(known(title.id) ?: title, about, old?.score ?: best ?: START, date.day, old?.note.orEmpty(), old?.id, sort, exact = date.exact)
+        return Rating(known(title.id) ?: title, about, old?.score ?: best ?: overview.score(title.id, about?.id) ?: START, date.day, old?.note.orEmpty(), old?.id, sort, exact = date.exact)
     }
 
     private fun remembered(title: Title): When = library.dates[title.id]?.date ?: When(today())
@@ -224,7 +224,7 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         val left = line.drop(line.indexOfFirst { it.id == part.id } + 1).firstOrNull { overview.score(rating.title.id, it.id) == null }
         if (left != null) return Step(left)
         val whole = if (rating.title.kind == Kind.Series) rating.title.season(part.season) else null
-        return if (overview.score(rating.title.id, whole?.id) == null) Step(whole) else null
+        return if (overview.own(rating.title.id, whole?.id) == null) Step(whole) else null
     }
 
     /** The card stays open and goes on with the next part, on the same day. */
@@ -234,10 +234,9 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         write(draft)
         message = null
         val next = card(draft.title, step.part)
-        val average = if (step.part == null || step.part.isSeason) overview.average(draft.title, line(draft.title, step.part?.season)) else null
         // What was ticked off on a day of its own keeps it, unless a day was picked for all of them.
         val date = if (next.entry == null || draft.picked == true) draft.date else next.date
-        rating = next.copy(value = average ?: next.value, day = date.day, exact = date.exact, picked = draft.picked, trail = draft.trail.orEmpty() + listOfNotNull(draft.part?.id))
+        rating = next.copy(day = date.day, exact = date.exact, picked = draft.picked, trail = draft.trail.orEmpty() + listOfNotNull(draft.part?.id))
     }
 
     /** Back to the part before. What was changed on the card is saved. */
@@ -263,11 +262,15 @@ class AppModel(private val store: Store, private val catalogue: Catalogue, val t
         rating = rating?.let { change(it).copy(touched = true) }
     }
 
-    /** Swiping an untouched card away saves nothing; the button always saves. */
+    /**
+     * Swiping an untouched card away saves nothing; the button always saves.
+     * Only an average that wasn't touched stays an average, and goes on following its parts.
+     */
     fun save(always: Boolean = true) {
         val draft = rating ?: return
         rating = null
-        if (always || draft.touched) write(draft)
+        val average = draft.sort == Sort.First && overview.score(draft.title.id, draft.part?.id) != null
+        if (draft.touched || always && !average) write(draft)
     }
 
     fun cancel() {

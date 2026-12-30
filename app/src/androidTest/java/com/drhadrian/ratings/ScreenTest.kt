@@ -468,10 +468,11 @@ class ScreenTest {
         screen.runOnIdle { model.open(titles[0]) }
         shot("album-going-$mode")
         screen.onNodeWithText("Mara Veld, three of eight tracks heard").assertExists()
+        screen.onNodeWithText("Average of 3 tracks").assertExists()
         screen.onNodeWithContentDescription("Rate Your Coat, My Chair").performClick()
         screen.waitForIdle()
         assertEquals("tide14", model.rating!!.part!!.id)
-        screen.runOnIdle { model.cancel(); model.rate(titles[0]); model.save(); model.back() }
+        screen.runOnIdle { model.cancel(); model.rate(titles[0]); model.set(90); model.save(); model.back() }
         screen.waitForIdle()
         assertEquals("rated itself, it leaves", listOf("satellite"), model.overview.listening().map { it.title.id })
     }

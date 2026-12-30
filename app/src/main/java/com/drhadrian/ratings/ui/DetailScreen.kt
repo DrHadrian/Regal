@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -199,8 +200,8 @@ private fun Menu(model: AppModel, title: Title, part: Part?, upNext: Part?, behi
         if (overview.wish(title.id) != null) entry(R.drawable.ic_edit, R.string.write_reason, onWrite)
         if (upNext != null) entry(R.drawable.ic_done, R.string.next_seen) { model.tick(title, upNext) }
         if (title.kind != Kind.Film && model.line(title, part?.season).isNotEmpty()) entry(R.drawable.ic_list, if (title.kind == Kind.Music) R.string.rate_all_tracks else R.string.rate_all_episodes) { model.rateAll(title, part?.season) }
-        if (overview.score(title.id, part?.id) != null) entry(R.drawable.ic_add, R.string.rate_again) { model.rate(title, part, again = true) }
-        if (overview.score(title.id, part?.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title, part) }
+        if (overview.own(title.id, part?.id) != null) entry(R.drawable.ic_add, R.string.rate_again) { model.rate(title, part, again = true) }
+        if (overview.own(title.id, part?.id) != null) entry(R.drawable.ic_delete, R.string.remove_score) { model.removeScore(title, part) }
         if (model.saved(title.id)) entry(R.drawable.ic_delete, R.string.remove_title) { model.remove(title) }
         entry(R.drawable.ic_search, R.string.look_up_again) { model.refresh(title.id, true) }
     }
@@ -263,16 +264,18 @@ private fun BoxScope.Panel(model: AppModel, title: Title, part: Part?, behind: B
             Box(Modifier.height(18.dp)) { if (sofar) Wave(seen.toFloat() / total, Modifier.padding(top = 4.dp).width(200.dp)) }
             if (score != null) {
                 Row(Modifier.heightIn(min = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                    val entry = overview.history(title.id, part?.id).first()
-                    Label(entry.note.ifBlank { ratedWhen(entry.date, today) }, Type.caption, Modifier.weight(1f), lines = 2)
-                    TintButton(stringResource(R.string.change), { model.rate(title, part, entry) })
+                    val entry = overview.history(title.id, part?.id).firstOrNull()
+                    val count = overview.judged(title, part?.season).size
+                    val average = pluralStringResource(if (title.kind == Kind.Music) R.plurals.tracks else R.plurals.episodes, count, count)
+                    Label(entry?.note?.ifBlank { null } ?: if (entry != null) ratedWhen(entry.date, today) else stringResource(R.string.average_of, average), Type.caption, Modifier.weight(1f), lines = 2)
+                    TintButton(stringResource(if (entry != null) R.string.change else R.string.rate), { model.rate(title, part, entry) })
                 }
             } else {
                 Choices(model, title, part, outOn(if (part == null) title else title.copy(released = part.released), today))
             }
         }
         if (score != null) {
-            Press({ model.rate(title, part, overview.history(title.id, part?.id).first()) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) {
+            Press({ model.rate(title, part, overview.history(title.id, part?.id).firstOrNull()) }, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 8.dp), label = stringResource(R.string.change_score, shown(score))) {
                 AnimatedContent(score, transitionSpec = { Moves.roll(targetState > initialState) using SizeTransform(false) }) { Label(shown(it), Type.panel.fixed(1.1f), Modifier.padding(horizontal = 12.dp)) }
             }
         }

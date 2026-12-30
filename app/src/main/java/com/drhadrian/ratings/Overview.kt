@@ -50,15 +50,37 @@ class Overview(val library: Library) {
     fun title(id: String): Title? = titles[id]
     fun wish(id: String): Wish? = later[id]
 
-    /** A series as a whole has the average of its seasons. */
-    fun score(title: String, part: String? = null): Int? = scores[Key(title, part)]?.score ?: if (part == null) average(title) else null
-    private fun average(title: String): Int? = seasonScores(title).let { if (it.isEmpty()) null else Math.round(it.average()).toInt() }
+    /** The score that was given, and nothing worked out. */
+    fun own(title: String, part: String? = null): Int? = scores[Key(title, part)]?.score
 
-    /** The latest score of every season that has one. */
-    fun seasonScores(title: String): List<Int> = byTitle[title].orEmpty().map { it.part }.distinct().filter(::isSeason).mapNotNull { scores[Key(title, it)]?.score }
+    /**
+     * What counts. An album or a season without a score of its own has the average of its tracks or episodes, and a series that of its seasons.
+     * A score of its own always goes first.
+     */
+    fun score(title: String, part: String? = null): Int? = own(title, part) ?: if (part == null || isSeason(part)) averages.getOrPut(Key(title, part)) { average(title, part) } else null
+    private val averages = HashMap<Key, Int?>()
 
-    /** The average of those [parts] that have a score. */
-    fun average(title: Title, parts: List<Part>): Int? = parts.mapNotNull { scores[Key(title.id, it.id)]?.score }.let { if (it.isEmpty()) null else Math.round(it.average()).toInt() }
+    private fun average(id: String, part: String?): Int? {
+        val title = titles[id] ?: return null
+        return meanOf(if (part == null && title.kind == Kind.Series) seasonScores(id) else judged(title, title.part(part)?.season))
+    }
+
+    private fun meanOf(scores: List<Int>): Int? = if (scores.isEmpty()) null else Math.round(scores.average()).toInt()
+
+    /** The tracks of an album, or the episodes of a [season]. */
+    private fun line(title: Title, season: Int?): List<Part> = if (title.kind == Kind.Series) title.parts.filter { it.season == season } else title.parts
+
+    /** The scores of the tracks of an album, or of the episodes of a [season]. */
+    fun judged(title: Title, season: Int?): List<Int> = line(title, season).mapNotNull { own(title.id, it.id) }
+
+    /** Nothing of it is missing any more, so its average can stand beside other scores. */
+    private fun complete(title: Title, season: Int?): Boolean = line(title, season).let { all -> all.isNotEmpty() && all.all { seen(title.id, it.id) } }
+
+    /** The scores of all seasons that have one. */
+    fun seasonScores(title: String): List<Int> = titles[title]?.let(::seasonsOf).orEmpty().mapNotNull { score(title, seasonId(it)) }
+
+    /** Also those that something was written down for before their episodes were known. */
+    private fun seasonsOf(title: Title): List<Int> = (title.seasonNumbers + byTitle[title.id].orEmpty().mapNotNull { entry -> entry.part?.takeIf(::isSeason)?.let { title.part(it)?.season } }).distinct()
 
     fun seen(title: String, part: String? = null): Boolean = Key(title, part) in seen
 
@@ -100,11 +122,19 @@ class Overview(val library: Library) {
     /** Titles and seasons are compared with each other, and episodes with tracks. */
     private fun whole(part: String?) = part == null || isSeason(part)
 
+    /** All titles and seasons whose score can be compared: those that were rated, and those whose average is complete. */
+    private val wholes: List<Key> by lazy {
+        byTitle.keys.mapNotNull(titles::get).flatMap { title ->
+            val seasons: List<Int?> = if (title.kind == Kind.Series) seasonsOf(title) else listOf(null)
+            seasons.filter { own(title.id, it?.let(::seasonId)) != null || complete(title, it) }.map { Key(title.id, it?.let(::seasonId)) }
+        }
+    }
+
     /** The best next to [value]: the one just below or the same, and the one just above. */
     fun neighbours(value: Int, key: Key): Pair<Rated?, Rated?> {
-        val others = scores.entries.filter { whole(it.key.part) == whole(key.part) && it.key != key }.mapNotNull { (other, entry) ->
+        val others = (if (whole(key.part)) wholes else scores.keys.filter { !whole(it.part) }).filter { it != key }.mapNotNull { other ->
             val title = titles[other.title] ?: return@mapNotNull null
-            Rated(title.part(other.part)?.takeIf { !it.isSeason }?.name ?: title.name, title.picture, entry.score ?: return@mapNotNull null)
+            Rated(title.part(other.part)?.takeIf { !it.isSeason }?.name ?: title.name, title.picture, score(other.title, other.part) ?: return@mapNotNull null)
         }.sortedWith(compareBy({ it.score }, { it.name }))
         return others.lastOrNull { it.score <= value } to others.firstOrNull { it.score > value }
     }
@@ -162,8 +192,12 @@ class Overview(val library: Library) {
         if (score(title.id, about?.id) == null) Waiting(title, about, entry) else null
     }
 
-    /** Every rated title once, with its newest score. */
-    private val rated: List<Pair<Title, Entry>> = newest.filter { it.score != null && whole(it.part) }.distinctBy { it.title }.mapNotNull { entry -> titles[entry.title]?.let { it to entry } }
+    /** Every rated title once, with its newest score. What only has an average belongs here once it is complete. */
+    private val rated: List<Pair<Title, Entry>> by lazy {
+        val finished = wholes.mapTo(HashSet()) { it.title }
+        val newestOf = byTitle.filterKeys { it in finished }.mapNotNull { (_, entries) -> entries.firstOrNull { it.score != null && whole(it.part) } ?: entries.firstOrNull { it.score != null } }.toSet()
+        newest.filter { it in newestOf }.mapNotNull { entry -> titles[entry.title]?.let { it to entry } }
+    }
 
     fun best(year: Int): List<Title> = rated.filter { LocalDate.ofEpochDay(it.second.day).year == year }.map { it.first }.sortedWith(compareByDescending<Title> { score(it.id) }.thenBy { it.name }).take(12)
 

@@ -330,6 +330,7 @@ class AppModelTest {
         model.saveAndNext()
         assertEquals("what isn't out is left out, and the season begins with the average", listOf<Any?>(seasonId(1), 80), model.rating!!.let { listOf(it.part!!.id, it.value) })
         assertNull(model.following(model.rating!!))
+        model.set(80)
         model.save()
         assertEquals(List(4) { february.stamp() }, store.kept.entries.map { it.date.stamp() })
         assertEquals(listOf(80, 90, 70, 80), store.kept.entries.map { it.score })
@@ -344,7 +345,7 @@ class AppModelTest {
         model.saveAndNext()
         assertNull(model.rating!!.part)
         model.save(always = false)
-        assertNull("an untouched card saves nothing", model.overview.score("a"))
+        assertNull("an untouched card saves nothing", model.overview.own("a"))
         model.rate(album, album.parts[1])
         assertNull(model.following(model.rating!!))
         model.cancel()
@@ -392,7 +393,8 @@ class AppModelTest {
         model.saveAll()
         assertEquals(listOf<Any?>(Page.Of("l")), model.pages.toList())
         assertEquals(listOf("l1" to 80, "l3" to 60), store.kept.entries.map { it.part to it.score })
-        assertNull("the average is not a score", model.overview.score("l", seasonId(1)))
+        assertNull("the average is worked out, not given", model.overview.own("l", seasonId(1)))
+        assertEquals(70, model.overview.score("l", seasonId(1)))
         model.message!!.back()
         assertEquals(Library(), store.kept)
     }
@@ -416,5 +418,31 @@ class AppModelTest {
         assertEquals(old, store.kept.entries.first().day)
         model.message!!.back()
         assertEquals("what has no score is left alone", listOf(Exact.Month, Exact.Day, Exact.Month), store.kept.entries.map { it.exact })
+    }
+
+    @Test
+    fun `an average counts until there is a score of its own, and comes back when that goes`() = test {
+        val album = Title("a", Kind.Music, "Low", parts = listOf(Part("a1", "One", 1), Part("a2", "Two", 2)))
+        val model = model()
+        model.rate(album, album.parts[0])
+        model.set(80)
+        model.save()
+        model.rate(album)
+        assertEquals("the card begins with it", 80 to Sort.First, model.rating!!.let { it.value to it.sort })
+        model.save()
+        assertNull("and leaves it alone", model.overview.own("a"))
+        model.rate(album, album.parts[1])
+        model.set(60)
+        model.save()
+        assertEquals("it follows its tracks", 70, model.overview.score("a"))
+        model.rate(album)
+        model.set(95)
+        model.save()
+        assertEquals(95, model.overview.score("a"))
+        model.rate(album)
+        assertEquals(Sort.Change, model.rating!!.sort)
+        model.cancel()
+        model.removeScore(album)
+        assertEquals(70, model.overview.score("a"))
     }
 }

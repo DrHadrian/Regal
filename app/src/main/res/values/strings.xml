@@ -128,6 +128,8 @@
     <string name="swipe_to_save">Swipe down to save</string>
     <string name="let_go">Let go to save</string>
     <string name="close_unsaved">Close without saving</string>
+    <!-- Average of 3 tracks -->
+    <string name="average_of">Average of %1$s</string>
     <string name="rated_today">Rated today</string>
     <string name="rated_yesterday">Rated yesterday</string>
     <string name="rated_on">Rated on %1$s</string>

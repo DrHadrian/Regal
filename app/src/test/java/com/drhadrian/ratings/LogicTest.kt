@@ -185,4 +185,18 @@ class LogicTest {
         assertEquals("all of it", 0, with((1..4).map { Entry(it.toLong(), "a", "a$it", day(1), 70) }).listening().size)
         assertEquals("series have their own row", 0, with(listOf(Entry(1, "s", "s1", day(1)))).listening().size)
     }
+
+    @Test
+    fun `averages stand beside other scores once they are complete`() {
+        val day = day(1)
+        val begun = of(Entry(1, "f", null, day, 90), Entry(2, "a", "a1", day, 80))
+        assertEquals("it shows from the first track on", 80, begun.score("a"))
+        assertEquals(listOf("North"), begun.best(today.year).map { it.name })
+        assertNull(begun.neighbours(50, Key("s", seasonId(1))).second?.takeIf { it.name == "Low Tide" })
+        val done = of(Entry(1, "f", null, day, 90), Entry(2, "a", "a1", day, 80), Entry(3, "a", "a2", day, 60))
+        assertEquals(listOf("North", "Low Tide"), done.best(today.year).map { it.name })
+        assertEquals("Low Tide" to 70, done.neighbours(50, Key("s", seasonId(1))).second!!.let { it.name to it.score })
+        val seasons = of(Entry(1, "s", "s1", day, 80), Entry(2, "s", seasonId(2), day, 60), Entry(3, "s", "s2", day, 90))
+        assertEquals("a season's own score goes first", listOf(80, 60, 70), listOf(seasons.score("s", seasonId(1)), seasons.score("s", seasonId(2)), seasons.score("s")))
+    }
 }
