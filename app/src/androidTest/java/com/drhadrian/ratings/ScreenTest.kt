@@ -586,7 +586,7 @@ class ScreenTest {
         shot("filter-card-new-$mode")
         screen.onNodeWithText("Drama").performClick()
         screen.onNodeWithContentDescription("Lowest score").performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
-        screen.onNodeWithText("7.0 and up").assertIsDisplayed()
+        screen.onAllNodesWithText("7.0 and up").assertCountEquals(2)
         screen.onNodeWithText("Show 3 titles").assertIsDisplayed()
         shot("filter-card-$mode")
         screen.onNodeWithText("Show 3 titles").performClick()
@@ -654,7 +654,7 @@ class ScreenTest {
         assertEquals("three quarters", 75, model.filter(Which.Library).to)
         screen.onNodeWithContentDescription("Lowest score").performTouchInput { swipe(centerLeft + Offset(4f, 0f), center, 200) }
         assertEquals("one quarter", 25, model.filter(Which.Library).from)
-        screen.onNodeWithText("2.5 to 7.5").assertExists()
+        screen.onAllNodesWithText("2.5 to 7.5").assertCountEquals(2)
         assertEquals("the card stays", Which.Library, model.sifting)
         screen.onNodeWithText("Reset").performClick()
         assertEquals(Filter(), model.filter(Which.Library))
@@ -678,6 +678,7 @@ class ScreenTest {
         screen.waitForIdle()
         screen.runOnIdle { model.saveAll() }
         screen.waitForIdle()
-        screen.onNodeWithContentDescription("Season 2. Change the season").assertExists()
+        screen.onAllNodesWithText("Season 2", substring = true).onFirst().assertExists()
+        screen.onAllNodesWithText("Season 1", substring = true).assertCountEquals(0)
     }
 }
