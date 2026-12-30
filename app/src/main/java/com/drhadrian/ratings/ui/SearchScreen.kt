@@ -94,7 +94,7 @@ fun SearchScreen(model: AppModel) {
                 }
             }
         }
-        Header(behind, 168.dp, { PageTitle(stringResource(R.string.search)) }) { Field(model, Modifier.padding(start = 16.dp, top = 96.dp, end = 16.dp)) }
+        Header(behind, 168.dp, list, { PageTitle(stringResource(R.string.search)) }) { Field(model, Modifier.padding(start = 16.dp, top = 96.dp, end = 16.dp)) }
     }
 }
 

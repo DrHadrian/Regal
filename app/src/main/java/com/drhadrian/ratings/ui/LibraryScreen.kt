@@ -89,8 +89,9 @@ fun LibraryScreen(model: AppModel) {
                 Box(Modifier.fillMaxSize()) { if (second) Later(model, laterGrid, fits, lists) else Rated(model, grid, fits, lists) }
             }
         }
+        val empty = if (later) model.overview.wishes.none { fits(it.title) } else model.overview.shelf.none(fits)
         Header(
-            behind, 144.dp, { TwoTitles(stringResource(R.string.library), stringResource(R.string.later), later) { model.showsLater = it } },
+            behind, 144.dp, if (empty) null else if (later) (if (laterGrid) lists.laterGrid else lists.laterList) else if (grid) lists.grid else lists.list, { TwoTitles(stringResource(R.string.library), stringResource(R.string.later), later) { model.showsLater = it } },
             { IconButton(if (shown) R.drawable.ic_list else R.drawable.ic_grid, stringResource(if (shown) R.string.show_list else R.string.show_grid), { if (later) laterGrid = !laterGrid else grid = !grid }) },
         ) {
             // The buttons are 40 high and react on 48.

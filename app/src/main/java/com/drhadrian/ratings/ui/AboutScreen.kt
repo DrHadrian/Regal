@@ -22,8 +22,9 @@ fun AboutScreen(onBack: () -> Unit) {
     val behind = rememberBehind()
     val links = LocalUriHandler.current
     val top = LocalEdge.current.top
+    val page = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().behind(behind, look.page).verticalScroll(rememberScrollState()).padding(top = 100.dp + top, bottom = endOf(false))) {
+        Column(Modifier.fillMaxSize().behind(behind, look.page).verticalScroll(page).padding(top = 100.dp + top, bottom = endOf(false))) {
             Label(stringResource(R.string.about_text), Type.body, Modifier.padding(horizontal = 16.dp), lines = 20)
             SectionTitle(stringResource(R.string.sources), Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 4.dp))
             val sources = listOfNotNull(
@@ -41,6 +42,6 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             Label(stringResource(R.string.version, BuildConfig.VERSION_NAME), Type.caption, Modifier.padding(16.dp), look.muted)
         }
-        Header(behind, 92.dp, { Box(Modifier.padding(start = 48.dp)) { PageTitle(stringResource(R.string.about)) } }) { IconButton(R.drawable.ic_back, stringResource(R.string.back), onBack, Modifier.padding(start = 4.dp, top = 38.dp)) }
+        Header(behind, 92.dp, page, { PageTitle(stringResource(R.string.about)) }, onBack = onBack)
     }
 }

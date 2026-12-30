@@ -70,10 +70,11 @@ fun Modifier.behind(behind: Behind, page: Color): Modifier = this
 /**
  * A pane of frosted glass. The order is fixed: blur, colour, brightness, fill, [glow], hairline.
  * @param line the hairline inside the edge; [Color.Unspecified] for none.
+ * @param shown how much of it there is; without any, what lies behind is simply seen.
  * @param moved reads whatever moves this pane without laying it out again, so that what lies behind stays in its place.
  */
 @Composable
-fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, moved: () -> Unit = {}, glow: DrawScope.() -> Unit = {}): Modifier {
+fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, moved: () -> Unit = {}, shown: () -> Float = { 1f }, glow: DrawScope.() -> Unit = {}): Modifier {
     val pane = rememberGraphicsLayer()
     val density = LocalDensity.current
     val effect = remember(frost, density) { with(density) { frostEffect(frost.blur.toPx(), frost.saturation, frost.brightness).asComposeRenderEffect() } }
@@ -83,16 +84,19 @@ fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = Loc
         .clip(shape)
         .drawBehind {
             moved()
+            val part = shown()
+            if (part <= 0f) return@drawBehind
             val from = behind.place?.takeIf { it.isAttached }
             // In this pane's own measure, also while a page grows or shrinks.
             val shift = if (from == null) Offset.Zero else here?.takeIf { it.isAttached }?.localPositionOf(from, Offset.Zero) ?: Offset.Zero
             pane.renderEffect = effect
+            pane.alpha = part
             pane.record { translate(shift.x, shift.y) { drawLayer(behind.layer) } }
             drawLayer(pane)
-            drawRect(frost.fill)
+            drawRect(frost.fill, alpha = part)
             glow()
             // Real frosted glass is never quite even. This also keeps the soft light from showing steps.
-            drawRect(GRAIN, alpha = 0.045f, blendMode = BlendMode.Overlay)
+            drawRect(GRAIN, alpha = 0.045f * part, blendMode = BlendMode.Overlay)
         }
         .hairline(shape, line)
 }

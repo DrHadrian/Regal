@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- The heading of a page can't be told from the page at the very top. Scrolling makes it smaller and brings its glass in, and it never stops halfway
+- Filters, the search field and the date of "Rate all" leave while reading on and come back when scrolling up
+
 ## 0.3.1
 
 - A day is picked from a calendar again, with "Day, Month, Year" above it for when the day is forgotten. The name of the month opens all years

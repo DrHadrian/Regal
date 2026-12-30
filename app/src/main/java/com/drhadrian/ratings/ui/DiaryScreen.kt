@@ -65,14 +65,15 @@ fun DiaryScreen(model: AppModel) {
     var calendar by rememberSaveable { mutableStateOf(false) }
     val rows = model.overview.diary
     val list = rememberLazyListState()
+    val month = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             when {
                 rows.isEmpty() -> Empty(stringResource(R.string.empty_diary), stringResource(R.string.empty_diary_text), Modifier.padding(top = 100.dp + LocalEdge.current.top), stringResource(R.string.add_something), model::add)
-                else -> AnimatedContent(calendar, transitionSpec = { Moves.through() }) { if (it) Calendar(model, rows) else DiaryList(model, rows, list) }
+                else -> AnimatedContent(calendar, transitionSpec = { Moves.through() }) { if (it) Calendar(model, rows, month) else DiaryList(model, rows, list) }
             }
         }
-        Header(behind, 92.dp, { PageTitle(stringResource(R.string.diary)) }, {
+        Header(behind, 92.dp, if (rows.isEmpty()) null else if (calendar) month else list, { PageTitle(stringResource(R.string.diary)) }, {
             if (rows.isNotEmpty()) IconButton(if (calendar) R.drawable.ic_list else R.drawable.ic_grid, stringResource(if (calendar) R.string.show_list else R.string.show_calendar), { calendar = !calendar })
         })
     }
@@ -187,7 +188,7 @@ fun DiaryRow(
 }
 
 @Composable
-private fun Calendar(model: AppModel, rows: List<Happened>) {
+private fun Calendar(model: AppModel, rows: List<Happened>, list: LazyListState) {
     val look = LocalLook.current
     val today = model.today()
     val byDay = remember(rows) { rows.filter { it.exact == Exact.Day }.groupBy { it.day } }
@@ -200,7 +201,7 @@ private fun Calendar(model: AppModel, rows: List<Happened>) {
     val view = LocalView.current
     // Changing the month selects the newest day on which something happened.
     val move = { to: YearMonth -> chosen = (byDay.keys.filter { YearMonth.from(it) == to }.maxOrNull() ?: if (to == last) today else to.atDay(1)).toString() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 90.dp + LocalEdge.current.top, bottom = endOf(false))) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 90.dp + LocalEdge.current.top, bottom = endOf(false))) {
         item("month") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(monthName(month, today), Modifier.weight(1f))

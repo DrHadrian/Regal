@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,16 +60,19 @@ fun AllScreen(model: AppModel) {
     val music = batch.title.kind == Kind.Music
     val name = if (music) stringResource(R.string.all_tracks) else if (batch.title.seasonNumbers.size > 1) seasonName(batch.season ?: 1) else stringResource(R.string.all_episodes)
     val seasons = batch.title.seasonNumbers.filter { model.line(batch.title, it).isNotEmpty() }
+    // Every season keeps its own place.
+    val lists = remember { mutableMapOf<Int?, LazyListState>() }
+    val listOf = { season: Int? -> lists.getOrPut(season) { LazyListState() } }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
             AnimatedContent(batch.season, Modifier.fillMaxSize(), { Moves.beside(seasons.indexOf(targetState) > seasons.indexOf(initialState)) }) { season ->
                 // The list that leaves still shows its own season.
                 var shown by remember { mutableStateOf(batch) }
                 if (batch.season == season) shown = batch
-                Parts(model, shown)
+                Parts(model, shown, listOf(season))
             }
         }
-        Header(behind, 144.dp, { if (!music && seasons.size > 1) SeasonTitle(seasons, batch.season ?: 1) { view.choose(); model.seasonOfAll(it) } else PageTitle(name) }, { IconButton(R.drawable.ic_close, stringResource(R.string.close_unsaved), model::back) }) {
+        Header(behind, 144.dp, listOf(batch.season), { if (!music && seasons.size > 1) SeasonTitle(seasons, batch.season ?: 1) { view.choose(); model.seasonOfAll(it) } else PageTitle(name) }, { IconButton(R.drawable.ic_close, stringResource(R.string.close_unsaved), model::back) }) {
             Row(Modifier.padding(start = 16.dp, top = 88.dp, end = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 val date = when_(batch.date, today)
                 Press({ picking = true }, size = Modifier.heightIn(min = 40.dp), radius = Corner.panel, color = look.neutral, label = stringResource(R.string.change_day, date)) {
@@ -112,12 +116,12 @@ private fun SeasonTitle(seasons: List<Int>, season: Int, onChoose: (Int) -> Unit
 }
 
 @Composable
-private fun Parts(model: AppModel, batch: Batch) {
+private fun Parts(model: AppModel, batch: Batch, list: LazyListState) {
     val edge = LocalEdge.current
     val overview = model.overview
     val id = batch.title.id
     val scoreOf = { part: String? -> batch.scores[part] ?: overview.latest(id, part)?.score ?: overview.history(id, part).firstOrNull()?.score }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 148.dp + edge.top, bottom = 104.dp + edge.bottom)) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 148.dp + edge.top, bottom = 104.dp + edge.bottom)) {
         item("whole") {
             val own = scoreOf(batch.whole?.id)
             val given = batch.parts.mapNotNull { scoreOf(it.id) }

@@ -169,17 +169,6 @@ fun BoxScope.MessageStrip(behind: Behind, message: Message?, onGone: (Message) -
     }
 }
 
-/** The frosted top of a main page. Content scrolls behind it. */
-@Composable
-fun BoxScope.Header(behind: Behind, height: Dp, title: @Composable () -> Unit, action: @Composable () -> Unit = {}, below: @Composable BoxScope.() -> Unit = {}) {
-    val top = LocalEdge.current.top
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().glass(behind, LocalLook.current.header, Soft(0.dp), Color.Unspecified).heightIn(min = height + top).padding(top = top)) {
-        Box(Modifier.padding(start = 16.dp, top = 40.dp, end = 56.dp)) { title() }
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 38.dp, end = 4.dp)) { action() }
-        below()
-    }
-}
-
 @Composable
 fun PageTitle(text: String) = Label(text, Type.display.fixed(), Modifier.semantics { heading() })
 

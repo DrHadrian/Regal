@@ -95,7 +95,7 @@ fun Root(model: AppModel) {
                         val add = page == null && (model.tab == Tab.Home || model.tab == Tab.Library)
                         LaunchedEffect(model.tab, page, model.showsLater) { hidden = false }
                         Box(Modifier.fillMaxSize().behind(content, look.page).nestedScroll(watching(model) { hidden = it })) {
-                            Pages(model)
+                            CompositionLocalProvider(LocalReading provides hidden) { Pages(model) }
                             AnimatedVisibility(add, Modifier.matchParentSize(), scaleIn(Motion.fast(), 0.4f, AT_BUTTON) + fadeIn(Motion.color()), scaleOut(Motion.color(), 0.4f, AT_BUTTON) + fadeOut(Motion.color())) {
                                 Box(Modifier.fillMaxSize()) { AddButton(hidden, model.message != null) { model.add() } }
                             }

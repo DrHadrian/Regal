@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import kotlinx.coroutines.delay
 fun HomeScreen(model: AppModel) {
     val look = LocalLook.current
     val behind = rememberBehind()
+    val list = rememberLazyListState()
     val overview = model.overview
     val today = model.today()
     val suggestion = overview.unrated(today)
@@ -59,7 +61,7 @@ fun HomeScreen(model: AppModel) {
     val monthly = overview.rated(month)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().behind(behind, look.page)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 100.dp + LocalEdge.current.top, bottom = endOf(true)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 100.dp + LocalEdge.current.top, bottom = endOf(true)), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 if (suggestion == null && watching.isEmpty() && listening.isEmpty() && best.isEmpty() && monthly.isEmpty()) {
                     item { Empty(stringResource(R.string.empty_home), stringResource(R.string.empty_home_text), button = stringResource(R.string.add_something), onClick = model::add) }
                 }
@@ -92,7 +94,7 @@ fun HomeScreen(model: AppModel) {
                 if (monthly.isNotEmpty()) item("month") { Rising(2) { Group(stringResource(R.string.rated_in, monthName(month, today)), { model.choose(Tab.Diary) }) { TileRow(monthly, model, "month") } } }
             }
         }
-        Header(behind, 92.dp, { PageTitle(stringResource(R.string.home)) }, { IconButton(R.drawable.ic_profile, stringResource(R.string.about_app), model::openAbout) })
+        Header(behind, 92.dp, list, { PageTitle(stringResource(R.string.home)) }, { IconButton(R.drawable.ic_profile, stringResource(R.string.about_app), model::openAbout) })
     }
 }
 

@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
@@ -451,6 +452,46 @@ class ScreenTest {
         screen.onNodeWithText("Undo").performClick()
         assertNull(model.overview.score("light", "light11"))
     }
+
+    /** The headings: nothing to see at the top, small while reading, and the second row comes back when scrolling up. */
+    private fun headings(mode: String, dark: Boolean) {
+        val model = show(dark = dark)
+        fun move(by: Float) {
+            screen.onAllNodes(isRoot()).onFirst().performTouchInput { swipe(center, center.copy(y = center.y + by * density), 500) }
+            screen.waitForIdle()
+        }
+        move(-40f)
+        shot("heading-home-rest-$mode")
+        move(-160f)
+        shot("heading-home-$mode")
+        tap("Library")
+        screen.onNodeWithText("Films").assertIsDisplayed()
+        move(-200f)
+        shot("heading-library-$mode")
+        screen.onAllNodesWithText("Films").assertCountEquals(0)
+        move(40f)
+        shot("heading-library-up-$mode")
+        screen.onNodeWithText("Films").assertIsDisplayed()
+        screen.onNodeWithText("Films").performClick()
+        shot("heading-library-films-$mode")
+        tap("Search")
+        move(-200f)
+        shot("heading-search-$mode")
+        tap("Diary")
+        move(-300f)
+        shot("heading-diary-$mode")
+        tap("Show as a calendar")
+        shot("heading-diary-month-$mode")
+        screen.runOnIdle { model.rateAll(titles[2], 1) }
+        move(-300f)
+        shot("heading-all-$mode")
+    }
+
+    @Test
+    fun headingsLight() = headings("light", false)
+
+    @Test
+    fun headingsDark() = headings("dark", true)
 
     /** Two seasons on one page: the title changes between them, and one button saves both. */
     private fun changeTheSeason(mode: String, dark: Boolean) {
