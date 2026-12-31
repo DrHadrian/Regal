@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- "Later" and "Seen" shrink to their icon once they are on, so "Rate" is the only large button in the tint
+- Months and years of the date picker are joined, and the chosen one is round, like "All, Music, Films, Series"
+
 ## 0.4.2
 
 - Covers in the diary's calendar are drawn like in the design: larger, with their fine edge, and with a line between two of a stack

@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -380,7 +381,11 @@ class ScreenTest {
         shot("search-added")
         screen.onNodeWithText("North Window").performClick()
         shot("film-later")
-        screen.onNodeWithText("Seen").performClick()
+        // Switched on it is only an icon, but still says what it is.
+        screen.onAllNodesWithText("Later").assertCountEquals(0)
+        screen.onNodeWithContentDescription("Later").assertIsSelected()
+        screen.onNodeWithContentDescription("Seen").performClick()
+        shot("film-seen")
         assertNull(model.overview.wish("window"))
         tap("More")
         shot("menu")

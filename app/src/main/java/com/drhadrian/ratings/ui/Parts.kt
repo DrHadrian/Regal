@@ -1,6 +1,7 @@
 package com.drhadrian.ratings.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,6 +11,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -195,6 +200,24 @@ fun TintButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 /** The small button in rows and on the raised card. */
 @Composable
 fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, label: String? = null) = TintButton(text, onClick, modifier, 40.dp, 20.dp, style = Type.label, label = label)
+
+/** Something to switch on, beside the main button. Once it is on, it shrinks to its icon, so there is only one large button in the tint. */
+@Composable
+fun SwitchButton(text: String, @DrawableRes icon: Int, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val look = LocalLook.current
+    val tint = LocalTint.current
+    val ink by animateColorAsState(if (on) tint.onContainer else look.text, Motion.color())
+    val start by animateDpAsState(if (on) 14.dp else 12.dp, Motion.color())
+    val end by animateDpAsState(if (on) 14.dp else 16.dp, Motion.color())
+    Press(onClick, modifier, Modifier.heightIn(min = 48.dp), Corner.inPanel, color = if (on) tint.container else look.neutral, label = text, selected = on) {
+        Row(Modifier.padding(start = start, end = end), verticalAlignment = Alignment.CenterVertically) {
+            Glyph(icon, Modifier.size(20.dp), ink)
+            AnimatedVisibility(!on, Modifier.weight(1f, false), enter = expandHorizontally(Motion.move()) + fadeIn(Motion.color()), exit = shrinkHorizontally(Motion.move()) + fadeOut(Motion.color())) {
+                Label(text, Type.labelMedium.fixed(1.1f), Modifier.padding(start = 8.dp), ink)
+            }
+        }
+    }
+}
 
 /** Optional extras are grey. A toggle that is on gets the tint. */
 @Composable

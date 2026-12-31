@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -152,17 +153,23 @@ private fun fullMonth(month: Month): String = month.getDisplayName(TextStyle.FUL
 private fun shortMonth(month: Month): String = month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 private fun monthWords(year: Int, month: Month): String = "${fullMonth(month)} $year"
 
-/** Years or months, three in a row. */
+/** Years or months, three in a row. They are joined, because it is always exactly one, and the chosen one is round. */
 @Composable
 private fun Grid(all: List<Int>, name: (Int) -> String, on: (Int) -> Boolean, possible: (Int) -> Boolean, onChoose: (Int) -> Unit) {
     val look = LocalLook.current
     val tint = LocalTint.current
-    LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(292.dp), rememberLazyGridState((all.indexOfFirst(on) - 3).coerceAtLeast(0)), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(all) { one ->
+    LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(292.dp), rememberLazyGridState((all.indexOfFirst(on) - 3).coerceAtLeast(0)), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        itemsIndexed(all) { i, one ->
             val chosen = on(one)
             val can = possible(one)
             val ink = if (chosen) tint.onContainer else look.text
-            Press({ onChoose(one) }, Modifier.fillMaxWidth(), Modifier.fillMaxWidth().height(64.dp), color = if (chosen) tint.container else look.neutral, selected = chosen, enabled = can) {
+            val round = Corner.inPanel
+            val last = all.lastIndex
+            val shape = { pressed: Dp? ->
+                val corner = { outside: Boolean -> pressed ?: if (chosen || outside) round else Corner.joined }
+                Soft(corner(i == 0), corner(i == 2), corner(i == last), corner(i == last - last % 3))
+            }
+            Press({ onChoose(one) }, Modifier.fillMaxWidth(), Modifier.fillMaxWidth().height(68.dp), round, shape, if (chosen) tint.container else look.neutral, selected = chosen, enabled = can) {
                 Label(name(one), Type.bodySemibold.fixed(1.1f), Modifier.padding(horizontal = 4.dp), if (can) ink else ink.copy(alpha = 0.38f))
             }
         }

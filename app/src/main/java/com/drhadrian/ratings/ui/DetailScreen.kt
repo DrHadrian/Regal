@@ -300,8 +300,9 @@ private fun Choices(model: AppModel, title: Title, part: Part?, out: String?) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
                 val seen = overview.latest(title.id, part?.id)?.let { it.score == null } == true
-                GreyButton(stringResource(R.string.later), if (overview.wish(title.id) != null) R.drawable.ic_library_on else R.drawable.ic_library, { view.toggle(overview.wish(title.id) == null); model.wish(title) }, Modifier.weight(1f, false), overview.wish(title.id) != null, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
-                if (out == null) GreyButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, { view.toggle(!seen); model.tick(title, part) }, Modifier.weight(1f, false), seen, 12.dp, 16.dp, Corner.inPanel, style = Type.labelMedium.fixed(1.1f))
+                val kept = overview.wish(title.id) != null
+                SwitchButton(stringResource(R.string.later), if (kept) R.drawable.ic_library_on else R.drawable.ic_library, kept, { view.toggle(!kept); model.wish(title) }, Modifier.weight(1f, false))
+                if (out == null) SwitchButton(stringResource(if (title.kind == Kind.Music) R.string.heard else R.string.seen), R.drawable.ic_done, seen, { view.toggle(!seen); model.tick(title, part) }, Modifier.weight(1f, false))
             }
             if (out == null) TintButton(stringResource(R.string.rate), { model.rate(title, part) }) else Label(out, Type.labelMedium, Modifier.padding(end = 4.dp))
         }
