@@ -45,7 +45,21 @@ fun tintOf(four: Four) = Tint(Color(four.accent), Color(four.onAccent), Color(fo
 
 /** Frosted glass: what lies behind is blurred, its colour and brightness changed, and [fill] laid on top. */
 @Immutable
-data class Frost(val fill: Color, val blur: Dp, val saturation: Float, val brightness: Float)
+data class Frost(val fill: Color, val blur: Dp, val saturation: Float, val brightness: Float, val limit: Color = Color.Unspecified) {
+    /**
+     * The same glass, but small text on it can always be read. What lies behind never gets darker than the [limit] in white, or lighter in near black,
+     * so [fill] on top of it ends at [READ_LIGHT] or [READ_DARK] at worst. Most pictures never reach it.
+     */
+    internal fun readable(dark: Boolean): Frost {
+        val end = if (dark) READ_DARK else READ_LIGHT
+        val part = { own: Float -> ((end - own * fill.alpha) / (1 - fill.alpha)).coerceIn(0f, 1f) }
+        return copy(limit = Color(part(fill.red), part(fill.green), part(fill.blue)))
+    }
+}
+
+/** The greys on which text still has 4.5 to 1, also inside a grey field. */
+private const val READ_LIGHT = 136 / 255f
+private const val READ_DARK = 101 / 255f
 
 @Immutable
 data class Look(
@@ -69,15 +83,15 @@ data class Look(
     val chipLine: Color,
     val seam: Color,
     val app: Tint,
-    /** The same on the glass of a card. */
+    /** The same on the glass of cards and panels, where near black needs a lighter one. */
     val onCard: Tint = app,
 )
 
 private val LightLook = Look(
     dark = false, page = Light.page, raised = Light.raised, neutral = Light.text.copy(alpha = 0.07f), track = Light.text.copy(alpha = 0.14f), text = Light.text, muted = Light.muted,
     hairline = Light.text.copy(alpha = 0.08f), divider = Light.divider, scrim = Light.text.copy(alpha = 0.12f),
-    panel = Frost(Light.glass.copy(alpha = 0.44f), 24.dp, 1.6f, 1.12f), header = Frost(Light.glass.copy(alpha = 0.46f), 24.dp, 1.6f, 1.12f),
-    bar = Frost(Light.glass.copy(alpha = 0.34f), 24.dp, 1.6f, 1.12f), card = Frost(Light.glass.copy(alpha = 0.46f), 28.dp, 1.6f, 1.12f),
+    panel = Frost(Light.glass.copy(alpha = 0.44f), 24.dp, 1.6f, 1.12f).readable(false), header = Frost(Light.glass.copy(alpha = 0.46f), 24.dp, 1.6f, 1.12f).readable(false),
+    bar = Frost(Light.glass.copy(alpha = 0.34f), 24.dp, 1.6f, 1.12f).readable(false), card = Frost(Light.glass.copy(alpha = 0.46f), 28.dp, 1.6f, 1.12f).readable(false),
     chip = Frost(Light.glass.copy(alpha = 0.5f), 7.dp, 0.55f, 1.3f), chipLine = White.copy(alpha = 0.6f), seam = Light.glass.copy(alpha = 0.5f),
     app = Tint(Light.accent, Light.onAccent, Light.container, Light.onContainer),
 )
@@ -85,8 +99,8 @@ private val LightLook = Look(
 private val DarkLook = Look(
     dark = true, page = Dark.page, raised = Dark.raised, neutral = White.copy(alpha = 0.1f), track = White.copy(alpha = 0.18f), text = Dark.text, muted = Dark.muted,
     hairline = White.copy(alpha = 0.1f), divider = Dark.divider, scrim = Black.copy(alpha = 0.2f),
-    panel = Frost(Dark.panel.copy(alpha = 0.4f), 24.dp, 1.6f, 0.72f), header = Frost(Dark.page.copy(alpha = 0.42f), 24.dp, 1.6f, 0.72f),
-    bar = Frost(Dark.bar.copy(alpha = 0.36f), 24.dp, 1.6f, 0.72f), card = Frost(Dark.raised.copy(alpha = 0.44f), 28.dp, 1.6f, 0.72f),
+    panel = Frost(Dark.panel.copy(alpha = 0.4f), 24.dp, 1.6f, 0.72f).readable(true), header = Frost(Dark.page.copy(alpha = 0.42f), 24.dp, 1.6f, 0.72f).readable(true),
+    bar = Frost(Dark.bar.copy(alpha = 0.36f), 24.dp, 1.6f, 0.72f).readable(true), card = Frost(Dark.raised.copy(alpha = 0.44f), 28.dp, 1.6f, 0.72f).readable(true),
     chip = Frost(Dark.page.copy(alpha = 0.4f), 7.dp, 0.55f, 0.6f), chipLine = White.copy(alpha = 0.26f), seam = Dark.page.copy(alpha = 0.5f),
     app = Tint(Dark.accent, Dark.onAccent, Dark.container, Dark.onContainer), onCard = Tint(Dark.accent, Dark.onAccent, Dark.containerOnCard, Dark.onContainer),
 )

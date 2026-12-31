@@ -102,7 +102,7 @@ fun tintFor(model: AppModel, title: Title?): Tint {
         seedOf(pixels, bitmap.width)?.let { model.learn(title.id, it) }
     }
     val seed = title?.seed
-    return remember(seed, look) { if (seed == null) look.app else tintOf(fourOf(seed, look.dark)) }
+    return remember(seed, look) { if (seed == null) look.onCard else tintOf(fourOf(seed, look.dark)) }
 }
 
 @Composable

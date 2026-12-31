@@ -334,7 +334,7 @@ fun NoteField(value: String, onChange: (String) -> Unit, placeholder: String, mo
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { keys?.hide(); manager.clearFocus() }),
     ) { field ->
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Soft(Corner.panel)).background(look.neutral).padding(horizontal = 20.dp, vertical = 12.dp), Alignment.CenterStart) {
-            if (value.isEmpty()) Label(placeholder, Type.body, color = look.muted)
+            if (value.isEmpty()) Label(placeholder, Type.body)
             field()
         }
     }

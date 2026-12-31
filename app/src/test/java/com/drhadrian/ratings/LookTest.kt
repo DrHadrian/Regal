@@ -5,6 +5,7 @@ import com.drhadrian.ratings.ui.Frost
 import com.drhadrian.ratings.ui.Look
 import com.drhadrian.ratings.ui.lookFor
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import java.io.File
 import kotlin.math.roundToInt
@@ -90,5 +91,29 @@ class LookTest {
             val value = contrast(ink, lookFor(dark).page.toArgb())
             assertTrue("$score $dark: $value", value >= 4.5)
         }
+    }
+
+    @Test
+    fun `text on glass can be read over black, white and everything between`() {
+        for (dark in listOf(false, true)) {
+            val look = lookFor(dark)
+            for ((name, frost) in listOf("panel" to look.panel, "header" to look.header, "bar" to look.bar, "card" to look.card)) for (grey in 0..255 step 5) {
+                val lit = (grey / 255f * frost.brightness).coerceAtMost(1f)
+                val held = { limit: Float -> if (dark) minOf(lit, limit) else maxOf(lit, limit) }
+                val glass = frost.fill.compositeOver(Color(held(frost.limit.red), held(frost.limit.green), held(frost.limit.blue)))
+                for ((where, ground) in listOf("plain" to glass, "field" to look.neutral.compositeOver(glass))) {
+                    val value = contrast(look.text.toArgb(), ground.toArgb())
+                    assertTrue("$name $where over $grey, dark $dark: $value", value >= 4.5)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the orange on dark glass stands out from the grey beside it`() {
+        val look = lookFor(true)
+        val grey = look.neutral.compositeOver(look.card.fill.copy(alpha = 1f)).toArgb()
+        assertTrue(lch(look.onCard.container.toArgb()).lightness - lch(grey).lightness > 0)
+        assertTrue(contrast(look.onCard.container.toArgb(), look.onCard.onContainer.toArgb()) >= 4.5)
     }
 }

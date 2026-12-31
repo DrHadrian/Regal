@@ -68,7 +68,7 @@ fun Modifier.behind(behind: Behind, page: Color): Modifier = this
     .background(page)
 
 /**
- * A pane of frosted glass. The order is fixed: blur, colour, brightness, fill, [glow], hairline.
+ * A pane of frosted glass. The order is fixed: blur, colour, brightness, limit, fill, [glow], hairline.
  * @param line the hairline inside the edge; [Color.Unspecified] for none.
  * @param shown how much of it there is; without any, what lies behind is simply seen.
  * @param moved reads whatever moves this pane without laying it out again, so that what lies behind stays in its place.
@@ -77,6 +77,7 @@ fun Modifier.behind(behind: Behind, page: Color): Modifier = this
 fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = LocalLook.current.hairline, moved: () -> Unit = {}, shown: () -> Float = { 1f }, glow: DrawScope.() -> Unit = {}): Modifier {
     val pane = rememberGraphicsLayer()
     val density = LocalDensity.current
+    val dark = LocalLook.current.dark
     val effect = remember(frost, density) { with(density) { frostEffect(frost.blur.toPx(), frost.saturation, frost.brightness).asComposeRenderEffect() } }
     var here by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     return this
@@ -93,6 +94,7 @@ fun Modifier.glass(behind: Behind, frost: Frost, shape: Shape, line: Color = Loc
             pane.alpha = part
             pane.record { translate(shift.x, shift.y) { drawLayer(behind.layer) } }
             drawLayer(pane)
+            if (frost.limit != Color.Unspecified) drawRect(frost.limit, alpha = part, blendMode = if (dark) BlendMode.Darken else BlendMode.Lighten)
             drawRect(frost.fill, alpha = part)
             glow()
             // Real frosted glass is never quite even. This also keeps the soft light from showing steps.

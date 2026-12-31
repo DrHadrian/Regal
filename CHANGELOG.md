@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- Text on frosted glass can be read over every picture, also very dark and very bright ones
+- The words in empty fields, and "for everything below" on "Rate all", have the normal text colour
+- In near black, a title whose picture gives no colour has the same orange on its panel and rating card as the filter card
+
 ## 0.4.3
 
 - "Later" and "Seen" shrink to their icon once they are on, so "Rate" is the only large button in the tint

@@ -158,13 +158,13 @@ private fun Field(model: AppModel, modifier: Modifier) {
     ) { text ->
         Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(Soft(Corner.panel)).background(look.neutral)) {
             Box(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).size(24.dp)) {
-                if (slow) LoadingIndicator(Modifier.requiredSize(32.dp), LocalTint.current.accent) else Glyph(R.drawable.ic_search, color = look.muted)
+                if (slow) LoadingIndicator(Modifier.requiredSize(32.dp), LocalTint.current.accent) else Glyph(R.drawable.ic_search)
             }
             Box(Modifier.align(Alignment.CenterStart).padding(horizontal = 56.dp)) {
-                if (value.text.isEmpty()) Label(stringResource(R.string.search_hint), Type.body, color = look.muted)
+                if (value.text.isEmpty()) Label(stringResource(R.string.search_hint), Type.body)
                 text()
             }
-            if (value.text.isNotEmpty()) IconButton(R.drawable.ic_close, stringResource(R.string.clear), { model.search(""); here.requestFocus() }, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp), look.muted, 20.dp)
+            if (value.text.isNotEmpty()) IconButton(R.drawable.ic_close, stringResource(R.string.clear), { model.search(""); here.requestFocus() }, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp), size = 20.dp)
         }
     }
 }

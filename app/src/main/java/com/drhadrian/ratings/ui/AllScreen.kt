@@ -85,7 +85,7 @@ fun AllScreen(model: AppModel) {
                 }
                 // Older ratings keep their own day until one is chosen here.
                 val others = !batch.dated && (batch.parts + batch.whole).any { part -> overview.history(id, part?.id).firstOrNull()?.date?.same(batch.date) == false }
-                Label(stringResource(if (others) R.string.for_new_below else R.string.for_all_below), Type.caption, color = look.muted)
+                Label(stringResource(if (others) R.string.for_new_below else R.string.for_all_below), Type.caption)
             }
         }
         val tint = LocalTint.current
