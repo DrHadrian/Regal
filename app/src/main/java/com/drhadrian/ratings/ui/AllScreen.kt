@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.drhadrian.ratings.AppModel
 import com.drhadrian.ratings.Batch
@@ -134,6 +136,12 @@ private fun Parts(model: AppModel, batch: Batch, list: LazyListState) {
     }
 }
 
+/** Takes no height of its own: the score is taller than the line it stands in, and the row must not grow with the first touch. */
+private fun Modifier.flat() = layout { measurable, limits ->
+    val one = measurable.measure(limits.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(one.width, 0) { one.place(0, -one.height / 2) }
+}
+
 @Composable
 private fun PartRow(number: Int?, name: String, score: Int?, style: TextStyle, faint: Boolean = false, onSet: (Int) -> Unit) {
     val look = LocalLook.current
@@ -141,7 +149,7 @@ private fun PartRow(number: Int?, name: String, score: Int?, style: TextStyle, f
         Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             if (number != null) Label("$number", Type.body, Modifier.width(32.dp), look.muted)
             Label(name, style, Modifier.weight(1f).padding(end = 16.dp))
-            if (score != null) Number(score, Type.large, Modifier.alpha(if (faint) 0.5f else 1f)) else Glyph(R.drawable.ic_unrated, color = look.muted)
+            if (score != null) Number(score, Type.large, Modifier.alpha(if (faint) 0.5f else 1f).flat()) else Glyph(R.drawable.ic_unrated, color = look.muted)
         }
         Slider(score, stringResource(R.string.score_for, name), Modifier.fillMaxWidth().alpha(if (faint) 0.5f else 1f), onSet, inList = true)
     }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.drhadrian.ratings"
         minSdk = 31
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.4.1"
+        versionCode = 9
+        versionName = "0.4.2"
         // Films come from TMDB when the build gets a key (README, "Films").
         buildConfigField("String", "TMDB_TOKEN", "\"${System.getenv("TMDB_TOKEN").orEmpty().trim()}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
@@ -271,7 +273,7 @@ private fun Day(date: LocalDate, rows: List<Happened>, selected: Boolean, ahead:
     val spoken = (listOf(longDate(date)) + rows.map { it.title.name }).joinToString(", ")
     if (weekAhead) return Box(modifier.height(24.dp), Alignment.TopCenter) { Label("${date.dayOfMonth}", Type.hintRegular.fixed(), Modifier.padding(top = 4.dp), look.muted) }
     val ground = if (selected) tint.container else look.page
-    Press(onClick, modifier, Modifier.fillMaxWidth().height(104.dp), Corner.small, color = if (selected) tint.container else androidx.compose.ui.graphics.Color.Transparent, label = spoken, selected = selected, enabled = !ahead) {
+    Press(onClick, modifier, Modifier.fillMaxWidth().height(104.dp), Corner.small, color = if (selected) tint.container else Color.Transparent, label = spoken, selected = selected, enabled = !ahead) {
         val ink = if (selected) tint.onContainer else if (rows.isEmpty()) look.muted else look.text
         Label("${date.dayOfMonth}", (if (selected || rows.isNotEmpty()) Type.hint else Type.hintRegular).fixed(), Modifier.align(Alignment.TopCenter).padding(top = 4.dp), ink)
         if (rows.isEmpty()) {
@@ -279,17 +281,24 @@ private fun Day(date: LocalDate, rows: List<Happened>, selected: Boolean, ahead:
         } else {
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(44.dp, 64.dp)) {
                 rows.getOrNull(2)?.let { Card(it, 32.dp, 10.dp, Modifier.offset(6.dp, (-10).dp)) }
-                rows.getOrNull(1)?.let { Card(it, 38.dp, 12.dp, Modifier.offset(3.dp, (-5).dp).background(ground, Soft(12.dp))) }
-                Box(Modifier.offset((-1).dp, (-1).dp).size(46.dp, 66.dp).background(ground, Soft(15.dp)))
-                Card(rows[0], 44.dp, Corner.inSmall, Modifier)
+                rows.getOrNull(1)?.let { Card(it, 38.dp, 12.dp, Modifier.offset(3.dp, (-5).dp), ground) }
+                Card(rows[0], 44.dp, Corner.inSmall, Modifier, ground)
                 DayChip(rows[0].score, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
             }
         }
     }
 }
 
+/** The picture is larger than its card, so what matters in it can be seen. A line of the [ground] parts it from the card behind it. */
 @Composable
-private fun Card(row: Happened, width: Dp, radius: Dp, modifier: Modifier) {
+private fun Card(row: Happened, width: Dp, radius: Dp, modifier: Modifier, ground: Color? = null) {
     val shape = Soft(radius)
-    Picture(row.title.picture, row.title.name, modifier.size(width, 64.dp).hairline(shape, LocalLook.current.hairline), radius)
+    Box(modifier.size(width, 64.dp)) {
+        if (ground != null) Box(Modifier.align(Alignment.Center).requiredSize(width + 2.dp, 66.dp).background(ground, Soft(radius + 1.dp)))
+        Box(Modifier.fillMaxSize().clip(shape), Alignment.Center) {
+            // Covers are square, posters upright.
+            Picture(row.title.picture, row.title.name, Modifier.offset(y = (-2).dp).requiredSize(if (row.title.kind == Kind.Music) 84.dp else 56.dp, 84.dp))
+            Box(Modifier.fillMaxSize().hairline(shape, LocalLook.current.hairline))
+        }
+    }
 }

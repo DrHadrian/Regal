@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2
+
+- Covers in the diary's calendar are drawn like in the design: larger, with their fine edge, and with a line between two of a stack
+- The calendar for picking a day has the size, the distances and the soft dimming of the design
+- Rows of "Rate all" keep their height when they get their first score
+- While tracks and episodes load, the grey shapes are as large as what comes
+- The place of a picture that is still loading can be seen on the cards on Home, too
+
 ## 0.4.1
 
 - A filter that is taken away closes its place little by little, and its neighbours follow

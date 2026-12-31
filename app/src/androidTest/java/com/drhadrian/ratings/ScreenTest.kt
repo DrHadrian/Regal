@@ -145,6 +145,8 @@ class ScreenTest {
         File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    private fun place(label: String) = screen.onAllNodesWithContentDescription(label).onFirst().fetchSemanticsNode().positionInRoot
+
     private fun tap(label: String) = screen.onAllNodesWithContentDescription(label).onFirst().performClick()
 
     private fun pages(mode: String, dark: Boolean) {
@@ -414,6 +416,7 @@ class ScreenTest {
         screen.onNodeWithText("2024").performClick()
         screen.waitForIdle()
         screen.onNodeWithContentDescription("14 November 2024").performClick()
+        assertEquals("a week is 48 high", 48f, (place("14 November 2024").y - place("7 November 2024").y) / screen.density.density, 0.5f)
         window("date-day-2024")
         tap("Year")
         window("date-year")
@@ -446,8 +449,11 @@ class ScreenTest {
         screen.waitForIdle()
         screen.onNodeWithText("Rate all").performClick()
         shot("all-empty")
+        val before = place("Your score for Two").y
         screen.onNodeWithContentDescription("Your score for One").performSemanticsAction(SemanticsActions.SetProgress) { it(8.4f) }
+        screen.waitForIdle()
         val two = screen.onNodeWithContentDescription("Your score for Two")
+        assertEquals("the first score doesn't move the rows below", before, place("Your score for Two").y, 0.5f)
         two.performTouchInput { swipe(center, center.copy(x = center.x + 60 * density), 400) }
         val given = model.batch!!.scores.getValue("light12")
         assertEquals("the finger sets it", 66f, given.toFloat(), 4f)

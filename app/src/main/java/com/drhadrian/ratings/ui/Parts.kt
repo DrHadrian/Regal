@@ -226,7 +226,7 @@ fun Picture(url: String?, name: String, modifier: Modifier = Modifier, radius: D
     val look = LocalLook.current
     var missing by remember(url) { mutableStateOf(url == null) }
     val shape = Soft(radius)
-    Box((if (radius > 0.dp) modifier.clip(shape) else modifier.clipToBounds()).background(look.raised), Alignment.Center) {
+    Box((if (radius > 0.dp) modifier.clip(shape) else modifier.clipToBounds()).background(look.neutral), Alignment.Center) {
         if (missing) Label(name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", Type.title, color = look.muted)
         if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), onError = { missing = true }, onSuccess = { missing = false }, alignment = focus, contentScale = ContentScale.Crop)
     }
@@ -327,18 +327,21 @@ fun Empty(title: String, text: String, modifier: Modifier = Modifier, button: St
     }
 }
 
-/** Grey shapes where rows will be. */
+/** The rows that are being waited for: titles with a cover, tracks without a picture, episodes with a wide one. */
+enum class Rows(val height: Dp, val picture: Dp) { Titles(72.dp, 56.dp), Tracks(56.dp, 0.dp), Episodes(80.dp, 100.dp) }
+
+/** Grey shapes where rows will be, as large as the rows themselves, so nothing moves when they come. */
 @Composable
-fun Waiting(rows: Int, modifier: Modifier = Modifier) {
+fun Waiting(rows: Int, modifier: Modifier = Modifier, kind: Rows = Rows.Titles) {
     val look = LocalLook.current
     val breath by rememberInfiniteTransition().animateFloat(1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
     androidx.compose.foundation.layout.Column(modifier.graphicsLayer { alpha = breath }) {
         repeat(rows) {
-            Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(Soft(Corner.inPanel)).background(look.neutral))
+            Row(Modifier.fillMaxWidth().height(kind.height).padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                if (kind.picture > 0.dp) Box(Modifier.size(kind.picture, 56.dp).clip(Soft(Corner.inPanel)).background(look.neutral))
                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.width(160.dp).height(14.dp).clip(Soft(Corner.hairline)).background(look.neutral))
-                    Box(Modifier.width(96.dp).height(12.dp).clip(Soft(Corner.hairline)).background(look.neutral))
+                    if (kind != Rows.Tracks) Box(Modifier.width(96.dp).height(12.dp).clip(Soft(Corner.hairline)).background(look.neutral))
                 }
             }
         }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.drhadrian.ratings.Exact
 import com.drhadrian.ratings.R
 import com.drhadrian.ratings.When
@@ -72,6 +74,9 @@ fun DatePicker(date: When, today: LocalDate, onClose: () -> Unit, onPick: (When)
         leaf = leaf.copy(years = false, month = minOf(to, now))
     }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        // Android would darken the page twice as much.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0.32f) }
         Column(Modifier.padding(16.dp).widthIn(max = 360.dp).fillMaxWidth().clip(Soft(Corner.panel)).background(look.raised).verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 16.dp)) {
             Label(stringResource(R.string.when_was_it), Type.labelMedium, Modifier.padding(horizontal = 24.dp), look.muted)
             Label(words, Type.display.fixed(1.1f), Modifier.padding(start = 24.dp, top = 4.dp, end = 24.dp).semantics { heading() })
@@ -104,11 +109,11 @@ fun DatePicker(date: When, today: LocalDate, onClose: () -> Unit, onPick: (When)
                 }
             }
             AnimatedContent(
-                leaf, Modifier.height(300.dp),
+                leaf, Modifier.height(328.dp),
                 transitionSpec = { if (targetState.exact == initialState.exact && targetState.years == initialState.years) Moves.beside(targetState.month > initialState.month) else Moves.through() },
                 contentKey = { if (it.years || it.exact == Exact.Year) "years" else if (it.exact == Exact.Month) "${it.month.year}" else "${it.month}" },
             ) { one ->
-                Box(Modifier.padding(horizontal = 16.dp)) {
+                Box(Modifier.padding(start = 16.dp, top = if (one.exact == Exact.Day && !one.years) 4.dp else 8.dp, end = 16.dp)) {
                     when {
                         one.exact == Exact.Year -> Grid((today.year downTo FIRST).toList(), { "$it" }, { it == chosen.day.year }, { true }) {
                             view.choose()
@@ -170,12 +175,13 @@ private fun Days(month: YearMonth, chosen: Int?, today: LocalDate, onChoose: (In
     val look = LocalLook.current
     val monday = month.atDay(1).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
     Column {
-        Row { (0L..6L).forEach { Box(Modifier.weight(1f), Alignment.Center) { Label(weekday(monday.plusDays(it)), Type.hintRegular.fixed(1.1f), color = look.muted) } } }
+        // The days are 44 in a place of 48, so they stand 2 further down than their row.
+        Row(Modifier.padding(bottom = 6.dp)) { (0L..6L).forEach { Box(Modifier.weight(1f), Alignment.Center) { Label(weekday(monday.plusDays(it)), Type.hintRegular.fixed(1.1f), color = look.muted) } } }
         generateSequence(monday) { it.plusWeeks(1) }.takeWhile { it <= month.atEndOfMonth() }.forEach { week ->
             Row {
                 (0L..6L).map(week::plusDays).forEach { date ->
                     if (YearMonth.from(date) != month) {
-                        Box(Modifier.weight(1f).height(46.dp))
+                        Box(Modifier.weight(1f).height(48.dp))
                     } else {
                         Day(date, date.dayOfMonth == chosen, date <= today, Modifier.weight(1f)) { onChoose(date.dayOfMonth) }
                     }
@@ -189,7 +195,7 @@ private fun Days(month: YearMonth, chosen: Int?, today: LocalDate, onChoose: (In
 private fun Day(date: LocalDate, on: Boolean, can: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tint = LocalTint.current
     val ink = if (on) tint.onContainer else LocalLook.current.text
-    Press(onClick, modifier.height(46.dp), Modifier.size(44.dp), Corner.inStrip, color = if (on) tint.container else Color.Transparent, label = longDate(date), selected = on, enabled = can) {
+    Press(onClick, modifier.height(48.dp), Modifier.size(44.dp), Corner.inStrip, color = if (on) tint.container else Color.Transparent, label = longDate(date), selected = on, enabled = can) {
         Label("${date.dayOfMonth}", (if (on) Type.bodySemibold else Type.body).fixed(1.1f), color = if (can) ink else ink.copy(alpha = 0.38f))
     }
 }

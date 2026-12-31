@@ -128,7 +128,12 @@ fun DetailScreen(model: AppModel, title: Title, from: String? = null, first: Int
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = endOf(false))) {
                 item("hero") { Hero(model, title, part, from) }
                 if (wish != null && (writing || wish.note.isNotBlank())) item("reason") { Reason(wish.note, writing, { writing = true }) { model.setReason(title, it); writing = false } }
-                if (title.parts.isEmpty() && model.loading[title.id] == true && title.kind != Kind.Film) item("waiting") { Waiting(4, Modifier.padding(top = 8.dp)) }
+                if (title.parts.isEmpty() && model.loading[title.id] == true && title.kind != Kind.Film) item("waiting") {
+                    if (title.kind == Kind.Music) Waiting(5, Modifier.padding(top = 8.dp), Rows.Tracks) else Column {
+                        EpisodesTitle(emptyList(), 1, null) {}
+                        Waiting(4, kind = Rows.Episodes)
+                    }
+                }
                 model.problems[title.id]?.let { problem ->
                     item("problem") { Empty(stringResource(R.string.no_details), problemText(problem), Modifier.padding(top = 24.dp), stringResource(R.string.try_again)) { model.refresh(title.id, true) } }
                 }
