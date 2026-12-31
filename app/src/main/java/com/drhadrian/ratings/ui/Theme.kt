@@ -45,21 +45,24 @@ fun tintOf(four: Four) = Tint(Color(four.accent), Color(four.onAccent), Color(fo
 
 /** Frosted glass: what lies behind is blurred, its colour and brightness changed, and [fill] laid on top. */
 @Immutable
-data class Frost(val fill: Color, val blur: Dp, val saturation: Float, val brightness: Float, val limit: Color = Color.Unspecified) {
+data class Frost(val fill: Color, val blur: Dp, val saturation: Float, val brightness: Float, val limit: Float? = null) {
     /**
-     * The same glass, but small text on it can always be read. What lies behind never gets darker than the [limit] in white, or lighter in near black,
-     * so [fill] on top of it ends at [READ_LIGHT] or [READ_DARK] at worst. Most pictures never reach it.
+     * The same glass, but small text on it can always be read. Where what lies behind is darker than the [limit] in white, or brighter in near black,
+     * it gets a veil that is just dense enough. It goes by brightness alone, so colours stay. Most pictures never need it.
      */
-    internal fun readable(dark: Boolean): Frost {
-        val end = if (dark) READ_DARK else READ_LIGHT
-        val part = { own: Float -> ((end - own * fill.alpha) / (1 - fill.alpha)).coerceIn(0f, 1f) }
-        return copy(limit = Color(part(fill.red), part(fill.green), part(fill.blue)))
-    }
+    internal fun readable(dark: Boolean) = copy(limit = ((if (dark) READ_DARK else READ_LIGHT) - luma(fill) * fill.alpha) / (1 - fill.alpha))
 }
 
-/** The greys on which text still has 4.5 to 1, also inside a grey field. */
+/** How bright a colour is, from 0 to 1, as Android's colour matrix counts it. */
+internal fun luma(color: Color) = LUMA_RED * color.red + LUMA_GREEN * color.green + LUMA_BLUE * color.blue
+
+internal const val LUMA_RED = 0.213f
+internal const val LUMA_GREEN = 0.715f
+internal const val LUMA_BLUE = 0.072f
+
+/** How bright glass has to be, or may be, so that text on it has 4.5 to 1, also inside a grey field. */
 private const val READ_LIGHT = 136 / 255f
-private const val READ_DARK = 101 / 255f
+private const val READ_DARK = 90 / 255f
 
 @Immutable
 data class Look(

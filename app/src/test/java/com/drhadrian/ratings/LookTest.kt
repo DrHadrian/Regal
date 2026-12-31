@@ -4,6 +4,8 @@ import com.drhadrian.ratings.ui.Corner
 import com.drhadrian.ratings.ui.Frost
 import com.drhadrian.ratings.ui.Look
 import com.drhadrian.ratings.ui.lookFor
+import com.drhadrian.ratings.ui.luma
+import com.drhadrian.ratings.ui.veil
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
@@ -94,17 +96,25 @@ class LookTest {
     }
 
     @Test
-    fun `text on glass can be read over black, white and everything between`() {
+    fun `text on glass can be read over every colour, and most pictures stay as they are`() {
+        val steps = (0..255 step 15).map { it / 255f }
         for (dark in listOf(false, true)) {
             val look = lookFor(dark)
-            for ((name, frost) in listOf("panel" to look.panel, "header" to look.header, "bar" to look.bar, "card" to look.card)) for (grey in 0..255 step 5) {
-                val lit = (grey / 255f * frost.brightness).coerceAtMost(1f)
-                val held = { limit: Float -> if (dark) minOf(lit, limit) else maxOf(lit, limit) }
-                val glass = frost.fill.compositeOver(Color(held(frost.limit.red), held(frost.limit.green), held(frost.limit.blue)))
-                for ((where, ground) in listOf("plain" to glass, "field" to look.neutral.compositeOver(glass))) {
-                    val value = contrast(look.text.toArgb(), ground.toArgb())
-                    assertTrue("$name $where over $grey, dark $dark: $value", value >= 4.5)
+            for ((name, frost) in listOf("panel" to look.panel, "header" to look.header, "bar" to look.bar, "card" to look.card)) {
+                val (slope, start) = veil(frost.limit!!, dark)
+                for (red in steps) for (green in steps) for (blue in steps) {
+                    val grey = luma(Color(red, green, blue))
+                    val part = { one: Float -> ((grey + frost.saturation * (one - grey)) * frost.brightness).coerceIn(0f, 1f) }
+                    val seen = Color(part(red), part(green), part(blue))
+                    val over = Color(if (dark) 0f else 1f, if (dark) 0f else 1f, if (dark) 0f else 1f, (slope * luma(seen) + start).coerceIn(0f, 1f))
+                    val glass = frost.fill.compositeOver(over.compositeOver(seen))
+                    for ((where, ground) in listOf("plain" to glass, "field" to look.neutral.compositeOver(glass))) {
+                        val value = contrast(look.text.toArgb(), ground.toArgb())
+                        assertTrue("$name $where over $red $green $blue, dark $dark: $value", value >= 4.5)
+                    }
                 }
+                // The teal of an album in the design keeps its colour in white.
+                if (!dark && name == "panel") assertTrue(slope * luma(Color(0.14f, 0.29f, 0.29f)) * frost.brightness + start <= 0f)
             }
         }
     }
