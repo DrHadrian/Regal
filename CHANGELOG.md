@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- In near black, "Rate" and the other buttons on a title's panel stand out from the glass, also over a picture with one strong colour
+
 ## 0.4.4
 
 - Text on frosted glass can be read over every picture, also very dark and very bright ones (where it needs to, the glass gets a little denser)

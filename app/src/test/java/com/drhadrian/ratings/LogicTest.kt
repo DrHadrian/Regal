@@ -39,10 +39,23 @@ class LogicTest {
 
     @Test
     fun `every tint can be read, whatever the picture`() {
-        for (hue in 0..345 step 15) for (chroma in listOf(18.0, 30.0, 45.0)) for (ground in listOf(5.0, 50.0, 95.0)) for (dark in listOf(false, true)) {
-            val four = fourOf(Seed(hue.toDouble(), chroma, ground), dark)
+        for (hue in 0..345 step 15) for (chroma in listOf(18.0, 30.0, 45.0)) for (ground in listOf(5.0, 25.0, 32.0, 33.0, 38.0, 95.0)) for (dark in listOf(false, true)) {
+            val four = fourOf(Seed(hue.toDouble(), chroma, ground, ground), dark)
             assertTrue("button $hue $chroma $ground $dark ${contrast(four.container, four.onContainer)}", contrast(four.container, four.onContainer) >= 4.5)
             assertTrue("solid $hue $chroma $ground $dark", contrast(four.accent, four.onAccent) >= 4.5)
+        }
+    }
+
+    @Test
+    fun `in near black the button stands out from glass over a picture of its own colour`() {
+        for (hue in 0..345 step 15) for (lightness in 20..90 step 10) for (edge in listOf(0, 30)) {
+            val one = color(lightness.toDouble(), 45.0, hue.toDouble())
+            val night = color(15.0, 20.0, 280.0)
+            // Dark corners beside the colour must not pull the button down.
+            val seed = seedOf(IntArray(1000) { if (it % 100 < edge) night else one }, 100) ?: continue
+            val button = lch(fourOf(seed, true).container).lightness
+            val glass = lch(underGlass(one)).lightness
+            assertTrue("$hue $lightness $edge: $button on $glass", button - glass >= 7)
         }
     }
 

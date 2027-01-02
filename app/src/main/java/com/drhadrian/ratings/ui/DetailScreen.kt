@@ -92,8 +92,8 @@ fun tintFor(model: AppModel, title: Title?): Tint {
     val look = LocalLook.current
     val context = LocalContext.current
     val id = title?.id
-    LaunchedEffect(id, title?.picture, title?.seed == null) {
-        if (title == null || title.picture == null || title.seed != null) return@LaunchedEffect
+    LaunchedEffect(id, title?.picture, title?.seed?.glass == null) {
+        if (title == null || title.picture == null || title.seed?.glass != null) return@LaunchedEffect
         val request = ImageRequest.Builder(context).data(title.picture).size(Size(64, 64)).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
         val bitmap = result.image.toBitmap()

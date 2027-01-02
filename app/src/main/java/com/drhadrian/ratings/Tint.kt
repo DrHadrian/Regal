@@ -13,9 +13,12 @@ import kotlinx.serialization.Serializable
 /** A colour as people see it: lightness 0 to 100, strength, and hue in degrees. */
 data class Lch(val lightness: Double, val chroma: Double, val hue: Double)
 
-/** What is remembered of a picture: its main colour, or none, and how light it is where the title panel lies. */
+/**
+ * What is remembered of a picture: its main colour, how light it is where the title panel lies, and how light the panel's dark glass gets there.
+ * [glass] is missing in what versions before 0.4.5 have saved.
+ */
 @Serializable
-data class Seed(val hue: Double, val chroma: Double, val ground: Double)
+data class Seed(val hue: Double, val chroma: Double, val ground: Double, val glass: Double? = null)
 
 /** The four colours of everything that can be pressed or is selected, as ARGB. */
 data class Four(val accent: Int, val onAccent: Int, val container: Int, val onContainer: Int)
@@ -74,7 +77,10 @@ fun seedOf(pixels: IntArray, width: Int): Seed? {
     if (pixels.isEmpty() || width <= 0) return null
     val colors = pixels.map(::lch)
     // The title panel lies over the lower part.
-    val ground = colors.drop(colors.size * 6 / 10).ifEmpty { colors }.map { it.lightness }.average()
+    val below = pixels.drop(pixels.size * 6 / 10)
+    val ground = colors.drop(colors.size * 6 / 10).map { it.lightness }.average()
+    // The brighter half counts: a button that stands out there stands out everywhere.
+    val glass = below.map { lch(underGlass(it)).lightness }.sortedDescending().let { it.take((it.size + 1) / 2) }.average()
     val strong = colors.filter { it.chroma >= 12 && it.lightness in 15.0..85.0 }
     val hues = 36
     val slices = strong.groupBy { (it.hue / 360 * hues).toInt() % hues }
@@ -83,7 +89,19 @@ fun seedOf(pixels: IntArray, width: Int): Seed? {
     if (main.size < colors.size * 0.05) return null
     val x = main.sumOf { it.chroma * cos(it.hue * PI / 180) } / main.size
     val y = main.sumOf { it.chroma * sin(it.hue * PI / 180) } / main.size
-    return Seed((atan2(y, x) * 180 / PI + 360) % 360, hypot(x, y).coerceIn(18.0, 45.0), ground)
+    return Seed((atan2(y, x) * 180 / PI + 360) % 360, hypot(x, y).coerceIn(18.0, 45.0), ground, glass)
+}
+
+/** A colour as it is seen through the title panel in near black: stronger, darker, veiled where it is too bright, and with the panel's own colour on top. */
+fun underGlass(color: Int): Int {
+    val parts = listOf(color shr 16 and 0xFF, color shr 8 and 0xFF, color and 0xFF).map { it / 255.0 }
+    val bright = { all: List<Double> -> 0.213 * all[0] + 0.715 * all[1] + 0.072 * all[2] }
+    val grey = bright(parts)
+    val seen = parts.map { ((grey + 1.6 * (it - grey)) * 0.72).coerceIn(0.0, 1.0) }
+    val own = listOf(0x24, 0x24, 0x28).map { it / 255.0 }
+    val limit = (90 / 255.0 - bright(own) * 0.4) / 0.6
+    val veil = ((bright(seen) - limit) / limit).coerceIn(0.0, 1.0)
+    return seen.zip(own) { one, fill -> ((one * (1 - veil) * 0.6 + fill * 0.4) * 255).roundToInt() }.let { (r, g, b) -> (0xFF shl 24) or (r shl 16) or (g shl 8) or b }
 }
 
 /** Works out the four colours for a page (design system, "Take a tint from a picture"). */
@@ -91,8 +109,10 @@ fun fourOf(seed: Seed, dark: Boolean): Four {
     val c = seed.chroma
     if (!dark) return Four(color(40.0, c, seed.hue), 0xFFFFFFFF.toInt(), color(91.0, c * 0.5, seed.hue), color(20.0, c * 0.65, seed.hue))
     // On dark glass over a light or similar picture the button would vanish, so it is lifted.
-    val glass = seed.ground * 0.72 * 0.6 + 15 * 0.4
-    return Four(color(82.0, c * 0.95, seed.hue), color(17.0, c * 0.65, seed.hue), color((glass + 9).coerceIn(25.0, 41.0), c * 0.75, seed.hue), color(91.0, c * 0.6, seed.hue))
+    val glass = seed.glass ?: (seed.ground * 0.72 * 0.6 + 15 * 0.4)
+    val lifted = (glass + 9).coerceIn(25.0, 46.0)
+    // On the lightest buttons the words have to be nearly white.
+    return Four(color(82.0, c * 0.95, seed.hue), color(17.0, c * 0.65, seed.hue), color(lifted, c * 0.75, seed.hue), if (lifted > 41) color(97.0, c * 0.2, seed.hue) else color(91.0, c * 0.6, seed.hue))
 }
 
 /** The hue of a score: red up to 4.5, green from 9 on. */

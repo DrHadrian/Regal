@@ -113,6 +113,14 @@ class LookTest {
                         assertTrue("$name $where over $red $green $blue, dark $dark: $value", value >= 4.5)
                     }
                 }
+                // The colour of a button is worked out without the screen, but from the same glass.
+                if (dark && name == "panel") for (red in steps) for (blue in steps) {
+                    val grey = luma(Color(red, 0.5f, blue))
+                    val part = { one: Float -> ((grey + frost.saturation * (one - grey)) * frost.brightness).coerceIn(0f, 1f) }
+                    val seen = Color(part(red), part(0.5f), part(blue))
+                    val glass = frost.fill.compositeOver(Color(0f, 0f, 0f, (slope * luma(seen) + start).coerceIn(0f, 1f)).compositeOver(seen))
+                    assertEquals(lch(glass.toArgb()).lightness, lch(underGlass(Color(red, 0.5f, blue).toArgb())).lightness, 0.6)
+                }
                 // The teal of an album in the design keeps its colour in white.
                 if (!dark && name == "panel") assertTrue(slope * luma(Color(0.14f, 0.29f, 0.29f)) * frost.brightness + start <= 0f)
             }
