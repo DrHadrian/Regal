@@ -110,9 +110,9 @@ fun fourOf(seed: Seed, dark: Boolean): Four {
     if (!dark) return Four(color(40.0, c, seed.hue), 0xFFFFFFFF.toInt(), color(91.0, c * 0.5, seed.hue), color(20.0, c * 0.65, seed.hue))
     // On dark glass over a light or similar picture the button would vanish, so it is lifted.
     val glass = seed.glass ?: (seed.ground * 0.72 * 0.6 + 15 * 0.4)
-    val lifted = (glass + 9).coerceIn(25.0, 46.0)
-    // On the lightest buttons the words have to be nearly white.
-    return Four(color(82.0, c * 0.95, seed.hue), color(17.0, c * 0.65, seed.hue), color(lifted, c * 0.75, seed.hue), if (lifted > 41) color(97.0, c * 0.2, seed.hue) else color(91.0, c * 0.6, seed.hue))
+    val lifted = (glass + 9).coerceIn(25.0, 49.0)
+    // On the lightest buttons the words have to be white, or nearly.
+    return Four(color(82.0, c * 0.95, seed.hue), color(17.0, c * 0.65, seed.hue), color(lifted, c * 0.75, seed.hue), if (lifted > 41) color(99.0, c * 0.05, seed.hue) else color(91.0, c * 0.6, seed.hue))
 }
 
 /** The hue of a score: red up to 4.5, green from 9 on. */

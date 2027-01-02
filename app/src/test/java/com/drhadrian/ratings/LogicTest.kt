@@ -39,7 +39,7 @@ class LogicTest {
 
     @Test
     fun `every tint can be read, whatever the picture`() {
-        for (hue in 0..345 step 15) for (chroma in listOf(18.0, 30.0, 45.0)) for (ground in listOf(5.0, 25.0, 32.0, 33.0, 38.0, 95.0)) for (dark in listOf(false, true)) {
+        for (hue in 0..345 step 15) for (chroma in listOf(18.0, 30.0, 45.0)) for (ground in listOf(5.0, 25.0, 32.0, 33.0, 38.0, 42.0, 95.0)) for (dark in listOf(false, true)) {
             val four = fourOf(Seed(hue.toDouble(), chroma, ground, ground), dark)
             assertTrue("button $hue $chroma $ground $dark ${contrast(four.container, four.onContainer)}", contrast(four.container, four.onContainer) >= 4.5)
             assertTrue("solid $hue $chroma $ground $dark", contrast(four.accent, four.onAccent) >= 4.5)
